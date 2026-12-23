@@ -149,3 +149,13 @@ def test_paypal_refund_rejects_invalid_idempotency_key_before_network(monkeypatc
     )
     with pytest.raises(ValueError, match="idempotency"):
         PayPalClient().refund_capture("CAPTURE-12345", "bad")
+
+
+def test_paypal_capture_rejects_invalid_idempotency_key_before_network(monkeypatch):
+    configure_paypal(monkeypatch)
+    monkeypatch.setattr(
+        "app.payment_provider.requests.post",
+        lambda *args, **kwargs: pytest.fail("Network must not be called for invalid idempotency key"),
+    )
+    with pytest.raises(ValueError, match="idempotency"):
+        PayPalClient().capture_order("ORDER-12345", "bad")

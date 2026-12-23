@@ -83,7 +83,7 @@ The scanner and dashboard security-operation endpoints are restricted to loopbac
 - Track open, in-progress, and resolved findings.
 - Record human-reviewed retest evidence. The retest endpoint records reviewer evidence; it does not run a scanner.
 
-### 7. Optional AI vulnerability explanation
+### 7. Vulnerability register and exports\n- Add findings with severity, evidence, impact and remediation.\n- Record human-reviewed retest evidence.\n- Export findings as CSV or JSON for assessment records.\n\n### 8. Cryptographic posture audit\n- Review password hashing, JWT integrity, webhook key configuration, HTTPS and database-at-rest encryption status.\n- The audit explicitly reports database encryption at rest as not implemented.\n\n### 9. Optional AI vulnerability explanation
 - `POST /security/ai/explain` uses the OpenAI Responses API when `OPENAI_API_KEY` is configured.
 - Finding text is treated as untrusted input and basic secret-like patterns are redacted.
 - The feature is optional, loopback-only, bounded by a request timeout, and does not expose tools or payment actions.
@@ -230,7 +230,7 @@ The scanner targets `http://127.0.0.1:8000` by default. It is passive and does n
 | POST | `/security/lab/ai-security-checks` | Run synthetic AI security scenarios (loopback only) |
 | GET | `/security/findings` | List local vulnerability findings (loopback only) |
 | POST | `/security/findings` | Record a vulnerability finding (loopback only) |
-| POST | `/security/findings/{finding_id}/retest` | Record human-reviewed retest evidence (loopback only) |
+| POST | `/security/findings/{finding_id}/retest` | Record human-reviewed retest evidence (loopback only) |\n| GET | `/security/findings/export?format=csv` | Export vulnerability register as CSV (loopback only) |\n| GET | `/security/findings/export?format=json` | Export vulnerability register as JSON (loopback only) |\n| GET | `/security/crypto-audit` | Review cryptographic configuration and known gaps (loopback only) |
 | POST | `/security/ai/explain` | Optional LLM explanation of a sanitized finding (loopback only) |
 
 ## Security design and known limitations
@@ -260,7 +260,7 @@ For production configuration, set `PAYSHIELD_ENV=production` and supply `PAYSHIE
 - [Rate-limiting design](docs/rate-limiting.md)
 - [Payment methods and webhook security](docs/payment-and-webhook-security.md)
 - [Vulnerability register and retesting](docs/vulnerability-management.md)
-- [AI-assisted vulnerability explanation](docs/ai-security-assistant.md)
+- [AI-assisted vulnerability explanation](docs/ai-security-assistant.md)\n- [Cryptographic posture and JWT](docs/cryptographic-posture.md)
 - [AI security lab](docs/ai-security-lab.md)
 - [Security engineering playbook](docs/security-engineering-playbook.md)
 - [Security assessment report template](docs/security-assessment-report-template.md)
@@ -289,7 +289,7 @@ Latest verified pipeline: [PayShield security checks — run #12](https://github
 - [x] Synthetic tokenized payment methods and owner scoping
 - [x] Timestamped HMAC webhook verification, replay protection, and simulated status updates
 - [x] Local vulnerability register and human-reviewed retest evidence
-- [x] Optional OpenAI Responses API vulnerability explanation with untrusted-input handling
+- [x] Optional OpenAI Responses API vulnerability explanation with untrusted-input handling\n- [x] Standards-compliant HS256 JWT access tokens\n- [x] Vulnerability register CSV/JSON exports\n- [x] Dashboard controls for findings, reviewer retests, AI explanation and crypto audit
 - [x] Deterministic AI security scenario lab
 - [x] STRIDE/CIA, OWASP mapping, findings, and engineering documentation
 - [x] GitHub Actions tests, Bandit, pip-audit, and OWASP ZAP baseline scan
@@ -298,7 +298,7 @@ Latest verified pipeline: [PayShield security checks — run #12](https://github
 - [ ] Build a TLS-enabled deployment and document secret/database protection
 - [ ] Add a shared rate-limiting backend and managed database for multi-instance deployment
 - [x] Add optional real LLM vulnerability explanations with basic input sanitization and explicit safety boundaries
-- [ ] Add a reviewed adversarial evaluation harness for the live LLM integration
+- [x] Add mocked provider-contract and prompt-injection regression tests (does not replace live model red-team evaluation)\n- [ ] Add PostgreSQL deployment profile and migration strategy\n- [ ] Replace the vanilla dashboard with React if a React-specific deliverable is required\n- [ ] Add database encryption at rest or move to an encrypted managed database
 
 ## Responsible use
 

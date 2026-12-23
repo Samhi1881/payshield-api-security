@@ -97,3 +97,67 @@ severityFilter.addEventListener("change",loadEvents);
 typeFilter.addEventListener("change",loadEvents);
 refreshMonitoring();
 setInterval(refreshMonitoring,10000);
+
+
+// Vulnerability register: all server-provided text is escaped before insertion.
+const findingForm=$("findingForm");
+async function loadFindingRegister(){
+  try{
+    const response=await fetch("/security/findings",{cache:"no-store"});
+    const data=await response.json();
+    if(!response.ok)throw Error(data.detail||"Could not load findings");
+    $("findingRegisterStatus").textContent=data.count+" finding(s) recorded · local-only register";
+    $("findingRegisterList").innerHTML=data.findings.length?data.findings.map(item=>
+      '<div class="audit-row"><span class="audit-status '+(item.status==="resolved"?"pass":"fail")+'">'+esc(item.status.toUpperCase())+'</span><div><strong>'+esc(item.title)+' · '+esc(item.severity.toUpperCase())+'</strong><p>'+esc(item.category)+' · '+esc(item.affected_component)+'</p><p>'+esc(item.evidence)+'</p><p><b>Impact:</b> '+esc(item.impact)+'</p><p><b>Remediation:</b> '+esc(item.remediation)+'</p><p><b>Retest:</b> '+esc(item.retest_evidence||"Not yet recorded")+'</p><div class="event-actions"><button class="secondary" data-retest="'+item.id+'" data-result="pass">Record passing retest</button><button class="secondary" data-retest="'+item.id+'" data-result="fail">Record failing retest</button><button class="secondary" data-explain="'+item.id+'">AI explanation</button></div></div></div>'
+    ).join(""):'<div class="findings-empty"><strong>No findings recorded</strong><p>Use the form above to document a finding.</p></div>';
+  }catch(error){$("findingRegisterStatus").textContent=error.message||"Could not load findings";}
+}
+findingForm.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const payload={
+    title:$("findingTitle").value,category:$("findingCategory").value,severity:$("findingSeverity").value,
+    affected_component:$("findingComponent").value,evidence:$("findingEvidence").value,
+    impact:$("findingImpact").value,remediation:$("findingRemediation").value
+  };
+  const submit=findingForm.querySelector('button[type="submit"]');submit.disabled=true;
+  try{
+    const response=await fetch("/security/findings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    const data=await response.json();if(!response.ok)throw Error(data.detail||"Could not save finding");
+    findingForm.reset();$("findingSeverity").value="medium";toast("Finding recorded.");await loadFindingRegister();await refreshMonitoring();
+  }catch(error){toast(error.message||"Could not save finding");}
+  finally{submit.disabled=false;}
+});
+$("findingRegisterList").addEventListener("click",async event=>{
+  const retest=event.target.closest("[data-retest]");
+  const explain=event.target.closest("[data-explain]");
+  if(retest){
+    const evidence=window.prompt("Enter the reviewer evidence for this retest (at least 8 characters):");
+    if(evidence===null)return;
+    if(evidence.trim().length<8){toast("Retest evidence must contain at least 8 characters.");return;}
+    try{
+      const response=await fetch("/security/findings/"+retest.dataset.retest+"/retest",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({result:retest.dataset.result,evidence})});
+      const data=await response.json();if(!response.ok)throw Error(data.detail||"Retest failed");
+      toast("Retest evidence recorded: "+data.status);await loadFindingRegister();await refreshMonitoring();
+    }catch(error){toast(error.message||"Retest failed");}
+  }
+  if(explain){
+    try{
+      const response=await fetch("/security/ai/explain",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({finding_id:Number(explain.dataset.explain)})});
+      const data=await response.json();if(!response.ok)throw Error(data.detail||"AI explanation unavailable");
+      window.alert(data.explanation);
+    }catch(error){toast(error.message||"AI explanation unavailable; configure OPENAI_API_KEY.");}
+  }
+});
+$("runCryptoAudit").addEventListener("click",async()=>{
+  const button=$("runCryptoAudit");button.disabled=true;button.textContent="Auditing…";
+  try{
+    const response=await fetch("/security/crypto-audit",{cache:"no-store"});const data=await response.json();
+    if(!response.ok)throw Error(data.detail||"Crypto audit failed");
+    $("cryptoAuditResults").innerHTML=data.checks.map(item=>
+      '<div class="audit-row"><span class="audit-status '+(item.status==="PASS"?"pass":"fail")+'">'+esc(item.status)+'</span><div><strong>'+esc(item.control.replaceAll("_"," "))+'</strong><p>'+esc(item.detail)+'</p><p><b>Remediation:</b> '+esc(item.remediation)+'</p></div></div>'
+    ).join("");
+    toast("Cryptographic posture audit completed.");
+  }catch(error){$("cryptoAuditResults").textContent=error.message||"Crypto audit failed";}
+  finally{button.disabled=false;button.textContent="Run crypto audit";}
+});
+loadFindingRegister();

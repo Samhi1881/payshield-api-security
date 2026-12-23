@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090f1c"><title>PayShield | Security Command Center</title>
+  <link rel="stylesheet" href="/static/dashboard.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <a class="brand" href="/dashboard"><span class="brand-mark">P</span><span>PayShield<small>SECURITY COMMAND CENTER</small></span></a>
+    <div class="nav-label">WORKSPACE</div>
+    <a class="nav active" href="/dashboard"><span>◫</span> Overview</a>
+    <a class="nav" href="#scan-panel"><span>⌁</span> Security scans</a>
+    <a class="nav" href="#findings-panel"><span>◈</span> Findings</a>
+    <div class="sidebar-bottom"><span class="pulse"></span> LOCAL LAB <small>127.0.0.1:8000</small></div>
+  </aside>
+  <main class="main">
+    <header class="topbar"><div><div class="eyebrow">SECURITY OPERATIONS / OVERVIEW</div><h1>Security overview</h1><p>Monitor the security posture of your simulated payment API.</p></div><div class="top-actions"><span class="local-tag">● LOCAL ENVIRONMENT</span><button id="runScan" class="primary">↻ Run security scan</button></div></header>
+    <section class="banner"><div class="banner-icon">✓</div><div><strong id="postureTitle">Ready for a security check</strong><p id="postureText">Run a scan to refresh the current security posture.</p></div><span id="scanStatus" class="status">AWAITING SCAN</span></section>
+    <section class="metrics">
+      <article class="metric"><div class="metric-head">CHECKS COMPLETED <span>⌕</span></div><strong id="checks">—</strong><small>Passive checks in latest scan</small></article>
+      <article class="metric"><div class="metric-head">TOTAL FINDINGS <span>◈</span></div><strong id="totalFindings">—</strong><small>From implemented scanner checks</small></article>
+      <article class="metric"><div class="metric-head">HIGH SEVERITY <span>↑</span></div><strong id="highFindings">—</strong><small>Items requiring priority review</small></article>
+      <article class="metric"><div class="metric-head">API STATUS <span>⌁</span></div><strong id="apiStatus" class="online">Checking</strong><small>Local health endpoint</small></article>
+    </section>
+    <section class="content-grid">
+      <article class="panel" id="scan-panel"><div class="panel-head"><div><h2>Latest security scan</h2><p>Live result returned by the PayShield scanner</p></div><span class="live-dot">LIVE</span></div><div class="scan-summary"><div class="ring" id="ring"><div><strong id="ringValue">—</strong><small>FINDINGS</small></div></div><div class="scan-meta"><span>SCAN TARGET</span><strong id="target">http://127.0.0.1:8000</strong><span>SCAN SCOPE</span><strong id="scope">Loopback-only · passive</strong><span>LAST RUN</span><strong id="lastRun">Not run yet</strong></div></div><div class="checks-line"><span>Checks executed</span><strong id="checksLabel">—</strong></div></article>
+      <article class="panel"><div class="panel-head"><div><h2>Severity distribution</h2><p>Breakdown of reported findings</p></div></div><div class="severity-list"><div><span class="severity high"></span>High <b id="sevHigh">0</b></div><div><span class="severity medium"></span>Medium <b id="sevMedium">0</b></div><div><span class="severity low"></span>Low <b id="sevLow">0</b></div></div><div class="empty-chart" id="severityNote">No findings have been reported in the latest scan.</div></article>
+    </section>
+    <article class="panel findings-panel" id="findings-panel"><div class="panel-head"><div><h2>Security findings</h2><p>Review evidence and recommended remediation.</p></div><span id="findingCount" class="count-pill">0 findings</span></div><div id="findings" class="findings-empty"><div class="empty-icon">✓</div><strong>No findings to display</strong><p>Run a scan to populate this section with live results.</p></div></article>
+    <footer>PayShield · Educational security lab · Synthetic data only <span>Not a production payment security product</span></footer>
+  </main>
+</div>
+<div id="toast" role="status" class="toast"></div>
+<script src="/static/dashboard.js" defer></script>
+</body></html>

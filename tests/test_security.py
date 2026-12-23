@@ -52,3 +52,24 @@ def test_invalid_currency_is_rejected():
         "amount": 10, "currency": "BTC", "reference": "ORDER-BTC-01"
     })
     assert response.status_code == 422
+
+
+
+def test_login_rate_limit_returns_429_after_five_attempts():
+    from app.rate_limit import reset_login_attempts
+
+    reset_login_attempts()
+    try:
+        for _ in range(5):
+            response = client.post("/auth/login", json={
+                "email": "rate-limit@example.test", "password": "Wrong-Password-42!"
+            })
+            assert response.status_code == 401
+
+        blocked = client.post("/auth/login", json={
+            "email": "rate-limit@example.test", "password": "Wrong-Password-42!"
+        })
+        assert blocked.status_code == 429
+        assert int(blocked.headers["retry-after"]) > 0
+    finally:
+        reset_login_attempts()

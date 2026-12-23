@@ -1,12 +1,49 @@
-"""Authenticated encryption helper for selected sensitive database fields."""
+"""Authenticated encryption and keyed lookup fingerprints for sensitive fields."""
+import base64
+import hashlib
+import hmac
 import os
+
 from cryptography.fernet import Fernet, InvalidToken
+
+
+def _key():
+    key = os.getenv("PAYSHIELD_DATA_ENCRYPTION_KEY")
+    if not key:
+        raise RuntimeError("PAYSHIELD_DATA_ENCRYPTION_KEY is not configured.")
+    try:
+        decoded = base64.urlsafe_b64decode(key.encode("ascii"))
+        Fernet(key.encode("ascii"))
+        if len(decoded) != 32:
+            raise ValueError("Fernet key must decode to 32 bytes.")
+        return decoded
+    except (ValueError, UnicodeEncodeError) as exc:
+        raise RuntimeError("Invalid Fernet encryption key.") from exc
+
+
 def _cipher():
-    key=os.getenv("PAYSHIELD_DATA_ENCRYPTION_KEY")
-    if not key: raise RuntimeError("PAYSHIELD_DATA_ENCRYPTION_KEY is not configured.")
-    try: return Fernet(key.encode("ascii"))
-    except (ValueError,UnicodeEncodeError) as exc: raise RuntimeError("Invalid Fernet encryption key.") from exc
-def encrypt_value(value:str)->str: return _cipher().encrypt(value.encode()).decode("ascii")
-def decrypt_value(value:str)->str:
-    try: return _cipher().decrypt(value.encode("ascii")).decode()
-    except (InvalidToken,ValueError,UnicodeEncodeError) as exc: raise ValueError("Ciphertext authentication failed.") from exc
+    return Fernet(os.getenv("PAYSHIELD_DATA_ENCRYPTION_KEY", "").encode("ascii"))
+
+
+def encrypt_value(value: str) -> str:
+    _key()
+    return _cipher().encrypt(value.encode("utf-8")).decode("ascii")
+
+
+def decrypt_value(value: str) -> str:
+    _key()
+    try:
+        return _cipher().decrypt(value.encode("ascii")).decode("utf-8")
+    except (InvalidToken, ValueError, UnicodeEncodeError) as exc:
+        raise ValueError("Ciphertext authentication failed.") from exc
+
+
+def is_encrypted(value: str) -> bool:
+    return isinstance(value, str) and value.startswith("gAAAA")
+
+
+def token_fingerprint(value: str) -> str:
+    """Stable keyed digest for uniqueness; never store the raw token as an index."""
+    key = _key()
+    return hmac.new(key, b"payshield-token-lookup:" + value.encode("utf-8"),
+                    hashlib.sha256).hexdigest()

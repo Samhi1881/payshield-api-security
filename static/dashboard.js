@@ -2,6 +2,64 @@ const $=id=>document.getElementById(id);const button=$("runScan");let lastReport
 const authzButton=$("runAuthzAudit");
 async function runAuthzAudit(){authzButton.disabled=true;authzButton.textContent="Auditing…";$("authzSummary").textContent="Running synthetic authentication and ownership checks…";$("authzResults").innerHTML="";try{const response=await fetch("/security/authorization-audit",{method:"POST",headers:{"Accept":"application/json"},cache:"no-store"});const data=await response.json();if(!response.ok)throw Error(data.detail||"Authorization audit failed");$("authzSummary").textContent=data.passed+" of "+data.checks_run+" checks passed · "+data.failed+" failed";$("authzResults").innerHTML=(data.checks||[]).map(x=>'<div class="audit-row"><span class="audit-status '+(x.status==="PASS"?"pass":"fail")+'">'+esc(x.status)+'</span><div><strong>'+esc(x.id)+'</strong><p>'+esc(x.evidence)+'</p></div></div>').join("");toast("Authorization audit completed.");}catch(error){$("authzSummary").textContent=error.message||"Could not run authorization audit.";}finally{authzButton.disabled=false;authzButton.textContent="Run authorization audit";}}
 authzButton.addEventListener("click",runAuthzAudit);
+const simulateLabButton=$("simulateLab");
+const restoreLabButton=$("restoreLab");
+const verifyLabButton=$("verifyLab");
+const labState=$("labState");
+const labMessage=$("labMessage");
+async function verifyLab(){
+  verifyLabButton.disabled=true;
+  verifyLabButton.textContent="Verifying…";
+  try{
+    const response=await fetch("/health",{cache:"no-store"});
+    if(!response.ok)throw Error("Health endpoint returned HTTP "+response.status);
+    const header=response.headers.get("X-Frame-Options");
+    const secure=header!==null&&header.toUpperCase()==="DENY";
+    labState.textContent=secure?"SECURE CONFIGURATION":"MISCONFIGURATION DETECTED";
+    labState.className="status "+(secure?"":"warning-status");
+    labMessage.textContent=secure
+      ?"Verified: X-Frame-Options: DENY is present on /health. The secure configuration is active."
+      :"Verified: X-Frame-Options is missing or incorrect on /health. Run the security scan to inspect the finding, then restore the secure configuration.";
+    toast(secure?"Secure header verified.":"Missing security header detected.");
+  }catch(error){
+    labMessage.textContent=error.message||"Could not verify the local health response.";
+    toast("Configuration verification failed.");
+  }finally{
+    verifyLabButton.disabled=false;
+    verifyLabButton.textContent="Verify configuration";
+  }
+}
+async function runLabAction(path,button,busyText,successText){
+  const controls=[simulateLabButton,restoreLabButton,verifyLabButton];
+  controls.forEach(control=>control.disabled=true);
+  const original=button.textContent;
+  button.textContent=busyText;
+  labMessage.textContent="Applying the lab action…";
+  try{
+    const response=await fetch(path,{method:"POST",headers:{"Accept":"application/json"},cache:"no-store"});
+    const data=await response.json();
+    if(!response.ok)throw Error(data.detail||"Lab action failed");
+    labMessage.textContent=successText;
+    toast(data.active?"Misconfiguration simulation enabled.":"Secure configuration restored.");
+    await verifyLab();
+    await refreshMonitoring();
+  }catch(error){
+    labMessage.textContent=error.message||"Could not complete the lab action.";
+    toast("Lab action failed.");
+  }finally{
+    controls.forEach(control=>control.disabled=false);
+    button.textContent=original;
+  }
+}
+simulateLabButton.addEventListener("click",()=>{
+  if(!window.confirm("Enable the controlled training misconfiguration? Only the local /health response will be affected."))return;
+  runLabAction("/security/lab/simulate-misconfiguration",simulateLabButton,"Enabling…","Training simulation enabled. Run the security scan to detect the missing header.");
+});
+restoreLabButton.addEventListener("click",()=>{
+  runLabAction("/security/lab/restore",restoreLabButton,"Restoring…","Restore request completed. Verifying the security header…");
+});
+verifyLabButton.addEventListener("click",verifyLab);
+
 health();
 const refreshEventsButton=$("refreshEvents");
 const severityFilter=$("severityFilter");

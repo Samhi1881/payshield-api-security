@@ -24,7 +24,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install bandit pip-audit
+          pip install --upgrade bandit pip-audit "setuptools>=84.1.0"
       - name: Run automated tests
         env:
           PYTHONPATH: .

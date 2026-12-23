@@ -1,0 +1,79 @@
+# PayShield — Payment API Security Lab
+
+An educational, local-first payment API security lab. It combines a deliberately small simulated payment service, automated security regression tests, and an explainable findings catalogue.
+
+> **Safety boundary:** PayShield is for systems you own or have explicit permission to test. It uses fake users and fake transactions. Never enter real payment credentials, card numbers, or customer data.
+
+## What is included
+
+- FastAPI payment API with registration, login, transaction creation, and owner-scoped transaction history.
+- Password hashing with scrypt and signed, expiring bearer tokens.
+- Server-side ownership checks to prevent broken object-level authorization (BOLA/IDOR).
+- Input validation, amount limits, and security response headers.
+- Pytest security regression tests.
+- A local scanner for checking the API's security headers and unauthenticated access.
+- A structured finding catalogue with severity, impact, evidence, and remediation guidance.
+
+## Quick start
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+Open http://127.0.0.1:8000/docs for the local API documentation.
+
+In another terminal:
+
+```bash
+pytest -q
+python -m tools.scan_local
+```
+
+The scanner targets only `http://127.0.0.1:8000` by default. It does not attempt exploitation or scan public hosts.
+
+## Demo workflow
+
+1. Register two users using fake details.
+2. Log in as each user and create a transaction.
+3. Verify each user can see only their own transaction history.
+4. Run the security tests and local scanner.
+5. Review `docs/security-findings.md` for the risk and remediation model.
+
+## API endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/health` | Health check |
+| POST | `/auth/register` | Create a demo user |
+| POST | `/auth/login` | Obtain a bearer token |
+| POST | `/transactions` | Create a simulated transaction |
+| GET | `/transactions` | List the current user's transactions |
+| GET | `/transactions/{transaction_id}` | Read an owned transaction |
+
+## Security design notes
+
+- The API never accepts raw card details. Transaction records contain only a fake reference and amount.
+- Passwords are stored as scrypt hashes, not plaintext.
+- Tokens are HMAC-signed, time-limited, and verified server-side.
+- Transaction reads enforce ownership in the database query.
+- Amounts are positive and bounded; currency is allow-listed.
+- This is a learning project, not a production payment processor or a substitute for a security review.
+
+## Roadmap
+
+- [x] Secure-by-default simulated payment API
+- [x] Authentication and transaction ownership checks
+- [x] Security regression tests
+- [x] Local passive security scanner
+- [x] Finding catalogue and remediation guidance
+- [ ] Add threat-model diagram and STRIDE walkthrough
+- [ ] Add optional OWASP ZAP baseline integration
+- [ ] Add AI-generated explanations with prompt-injection and data-leakage safeguards
+
+## Responsible use
+
+Only test localhost or an environment you own or are authorized to assess. Use synthetic data. Do not use this project to access, disrupt, or probe third-party systems.

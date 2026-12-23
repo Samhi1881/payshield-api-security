@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620" role="img" aria-labelledby="title desc">
+<title id="title">PayShield architecture</title><desc id="desc">Browser dashboard and API clients connect to FastAPI, which uses authentication, authorization, security middleware and SQLite. Security tools and CI validate the application.</desc>
+<rect width="1200" height="620" fill="#101827"/><text x="600" y="55" fill="#f8fafc" font-family="Arial" font-size="30" text-anchor="middle" font-weight="bold">PayShield — Security Architecture</text>
+<g font-family="Arial" text-anchor="middle">
+<rect x="65" y="115" width="250" height="105" rx="14" fill="#1e3a5f" stroke="#60a5fa" stroke-width="2"/><text x="190" y="155" fill="#fff" font-size="21">Browser dashboard</text><text x="190" y="187" fill="#dbeafe" font-size="15">Local security command center</text>
+<rect x="475" y="115" width="250" height="105" rx="14" fill="#1e3a5f" stroke="#60a5fa" stroke-width="2"/><text x="600" y="155" fill="#fff" font-size="21">API clients</text><text x="600" y="187" fill="#dbeafe" font-size="15">Bearer-token requests</text>
+<rect x="885" y="115" width="250" height="105" rx="14" fill="#1e3a5f" stroke="#60a5fa" stroke-width="2"/><text x="1010" y="155" fill="#fff" font-size="21">GitHub Actions</text><text x="1010" y="187" fill="#dbeafe" font-size="15">pytest · Bandit · ZAP · pip-audit</text>
+<path d="M190 220 V285 H600 V330 M600 220 V330 M1010 220 V285 H600" fill="none" stroke="#94a3b8" stroke-width="3"/>
+<rect x="365" y="330" width="470" height="105" rx="14" fill="#14532d" stroke="#4ade80" stroke-width="2"/><text x="600" y="372" fill="#fff" font-size="24">FastAPI application</text><text x="600" y="404" fill="#dcfce7" font-size="16">Validation · authn/authz · security headers · rate limiting</text>
+<path d="M600 435 V485 M260 485 H940 M260 485 V520 M600 485 V520 M940 485 V520" fill="none" stroke="#94a3b8" stroke-width="3"/>
+<rect x="95" y="520" width="330" height="75" rx="12" fill="#334155" stroke="#cbd5e1"/><text x="260" y="550" fill="#fff" font-size="19">SQLite demo storage</text><text x="260" y="575" fill="#e2e8f0" font-size="14">Users · transactions · events · token revocations</text>
+<rect x="435" y="520" width="330" height="75" rx="12" fill="#334155" stroke="#cbd5e1"/><text x="600" y="550" fill="#fff" font-size="19">Security tooling</text><text x="600" y="575" fill="#e2e8f0" font-size="14">Passive scan · authz audit · findings · AI helper</text>
+<rect x="775" y="520" width="330" height="75" rx="12" fill="#334155" stroke="#cbd5e1"/><text x="940" y="550" fill="#fff" font-size="19">Optional adapters</text><text x="940" y="575" fill="#e2e8f0" font-size="14">Redis · PostgreSQL · PayPal · field encryption</text>
+</g></svg>

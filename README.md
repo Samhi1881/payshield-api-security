@@ -321,9 +321,9 @@ The earlier baseline pipeline passed. The expanded pipeline containing the new t
 - [ ] Migrate all API persistence to PostgreSQL and validate a complete data migration
 - [x] Add optional real LLM vulnerability explanations with basic input sanitization and explicit safety boundaries
 - [x] Add mocked provider-contract and prompt-injection regression tests (does not replace live model red-team evaluation)
-- [x] Add a staged PostgreSQL engine/schema bootstrap (API route migration and data migration remain pending)
+- [x] Add a staged PostgreSQL engine/schema bootstrap and a limited core-table copy utility (API route migration and remaining tables still pending)
 - [x] Add a React dashboard starter (not yet a replacement for the existing dashboard)
-- [x] Add Fernet field-encryption helper (not wired into persistence; full database-at-rest encryption remains pending)
+- [x] Add Fernet field encryption for synthetic payment-token references when configured (SQLite file and backups still need separate at-rest protection)
 
 ## Responsible use
 

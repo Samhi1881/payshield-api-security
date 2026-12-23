@@ -162,6 +162,10 @@ payshield-api-security/
 └── README.md
 ```
 
+## Optional local PostgreSQL and Redis
+
+Docker Compose definitions are included for local infrastructure. Start them with `docker compose --profile infrastructure up -d`. See [local infrastructure setup](docs/local-infrastructure.md) and copy `.env.example` to `.env` after replacing all development placeholders. PostgreSQL is currently a staged backend and does not replace the SQLite API persistence layer; Redis is used by login throttling when configured.
+
 ## Quick start
 
 ### Requirements
@@ -274,6 +278,7 @@ For production configuration, set `PAYSHIELD_ENV=production` and supply `PAYSHIE
 - [Vulnerability register and retesting](docs/vulnerability-management.md)
 - [AI-assisted vulnerability explanation](docs/ai-security-assistant.md)
 - [Cryptographic posture and JWT](docs/cryptographic-posture.md)
+- [Local PostgreSQL and Redis setup](docs/local-infrastructure.md)
 - [AI security lab](docs/ai-security-lab.md)
 - [Security engineering playbook](docs/security-engineering-playbook.md)
 - [Security assessment report template](docs/security-assessment-report-template.md)

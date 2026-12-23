@@ -14,6 +14,7 @@ An educational, local-first payment API security lab. It combines a deliberately
 - A local scanner for checking the API's security headers and unauthenticated access.
 - A structured finding catalogue with severity, impact, evidence, and remediation guidance.
 - A dark local security dashboard with passive scanning, authorization auditing, and a persistent security event timeline. Event descriptions intentionally exclude credentials and raw payment data.
+- Security monitoring with 10-second auto-refresh, severity/type filters, 24-hour event analytics, a repeated-failed-login heuristic, and CSV audit export.
 
 ## Quick start
 
@@ -50,7 +51,9 @@ The scanner targets only `http://127.0.0.1:8000` by default. It does not attempt
 |---|---|---|
 | GET | `/health` | Health check |
 | GET | `/dashboard` | Local security dashboard |
-| GET | `/security/events` | Recent event metadata (loopback only) |
+| GET | `/security/events` | Filtered recent event metadata (loopback only) |
+| GET | `/security/analytics` | 24-hour event analytics and detection alerts (loopback only) |
+| GET | `/security/events/export` | Download recent event metadata as CSV (loopback only) |
 | POST | `/security/scan` | Run passive local security checks (loopback only) |
 | POST | `/security/authorization-audit` | Run synthetic authorization checks (loopback only) |
 | POST | `/auth/register` | Create a demo user |
@@ -76,6 +79,7 @@ The scanner targets only `http://127.0.0.1:8000` by default. It does not attempt
 - [x] Security regression tests
 - [x] Local passive security scanner
 - [x] Persistent security event history for authentication and security operations
+- [x] Live monitoring, event filters, analytics, repeated-login alert heuristic, and CSV export
 - [x] Finding catalogue and remediation guidance
 - [x] Add OWASP-oriented regression coverage matrix (focused subset; gaps documented)
 - [ ] Add threat-model diagram and STRIDE walkthrough

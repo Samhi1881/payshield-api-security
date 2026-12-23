@@ -66,6 +66,59 @@ class PayPalClient:
         response.raise_for_status()
         return response.json()
 
+    @staticmethod
+    def _safe_resource_id(value: str, field: str) -> str:
+        import re
+        if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{5,80}", value):
+            raise ValueError(f"{field} is invalid.")
+        return value
+
+    @staticmethod
+    def _idempotency_headers(token: str, request_id: str) -> dict:
+        import re
+        if not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{8,100}", request_id):
+            raise ValueError("A valid idempotency request_id is required.")
+        return {"Authorization": "Bearer " + token, "PayPal-Request-Id": request_id,
+                "Content-Type": "application/json"}
+
+    def capture_order(self, order_id: str, request_id: str):
+        """Capture an approved PayPal order; caller must persist the request ID."""
+        safe_id = self._safe_resource_id(order_id, "order_id")
+        token = self.access_token()
+        response = requests.post(
+            self.base + "/v2/checkout/orders/" + safe_id + "/capture",
+            headers=self._idempotency_headers(token, request_id),
+            json={}, timeout=self.timeout,
+        )
+        response.raise_for_status()
+        return response.json()
+
+    def refund_capture(self, capture_id: str, request_id: str, amount: str = None,
+                       currency: str = None):
+        """Issue a full or partial refund with a caller-supplied idempotency key."""
+        safe_id = self._safe_resource_id(capture_id, "capture_id")
+        payload = {}
+        if amount is not None or currency is not None:
+            if amount is None or currency is None:
+                raise ValueError("Both amount and currency are required for a partial refund.")
+            try:
+                value = Decimal(str(amount))
+            except (InvalidOperation, ValueError):
+                raise ValueError("Refund amount must be a positive decimal with at most two fractional digits.")
+            if not value.is_finite() or value <= 0 or value.as_tuple().exponent < -2:
+                raise ValueError("Refund amount must be a positive decimal with at most two fractional digits.")
+            if not isinstance(currency, str) or len(currency) != 3 or not currency.isalpha() or not currency.isupper():
+                raise ValueError("Currency must be a three-letter uppercase ISO code.")
+            payload["amount"] = {"value": format(value, ".2f"), "currency_code": currency}
+        token = self.access_token()
+        response = requests.post(
+            self.base + "/v2/payments/captures/" + safe_id + "/refund",
+            headers=self._idempotency_headers(token, request_id),
+            json=payload, timeout=self.timeout,
+        )
+        response.raise_for_status()
+        return response.json()
+
     def verify_webhook(self, headers: dict, event: dict) -> bool:
         if not self.webhook_id:
             raise PayPalConfigurationError("PAYPAL_WEBHOOK_ID is required.")

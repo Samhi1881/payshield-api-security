@@ -1,5 +1,6 @@
 """Additional PayShield payment, webhook, findings and AI-assistant routes."""
 import hashlib
+import sqlite3
 import hmac
 import json
 import os
@@ -42,6 +43,11 @@ def _init_tables():
             updated_at TEXT NOT NULL,
             provider_sequence INTEGER NOT NULL DEFAULT 0
         )""")
+        try:
+            db.execute("ALTER TABLE transaction_status ADD COLUMN provider_sequence INTEGER NOT NULL DEFAULT 0")
+        except sqlite3.OperationalError as exc:
+            if "duplicate column" not in str(exc).lower():
+                raise
         db.execute("""CREATE TABLE IF NOT EXISTS payment_methods (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             owner_id INTEGER NOT NULL REFERENCES users(id),

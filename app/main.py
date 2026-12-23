@@ -5,6 +5,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
@@ -16,6 +17,7 @@ DB_PATH = ROOT / "payshield.db"
 app = FastAPI(title="PayShield Payment API", version="0.2.0",
               description="Local simulated payment API and passive security dashboard.")
 bearer = HTTPBearer(auto_error=False)
+app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 
 def connect():

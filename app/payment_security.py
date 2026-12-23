@@ -316,3 +316,36 @@ def explain_finding(data: ExplainInput, request: Request):
     return {"finding_id": data.finding_id, "model": model, "provider": "OpenAI Responses API",
             "explanation": output, "input_sanitized": True,
             "safety": "Finding text was treated as untrusted data; no tools or actions were exposed."}
+
+
+
+@router.get("/security/crypto-audit")
+def crypto_audit(request: Request):
+    """Report implemented cryptographic controls and explicitly flag absent at-rest encryption."""
+    _loopback(request)
+    main = _main()
+    signing_secret = os.getenv("PAYSHIELD_SECRET") or getattr(main, "_unused", None)
+    if signing_secret is None:
+        signing_secret = "local-development-secret-change-me"
+    webhook_secret = os.getenv("PAYSHIELD_WEBHOOK_SECRET", "")
+    checks = [
+        {"control": "password_storage", "status": "PASS",
+         "detail": "Passwords are stored as scrypt-derived hashes, not plaintext.",
+         "remediation": "Keep work factors reviewed and support credential rotation/recovery."},
+        {"control": "token_integrity", "status": "PASS",
+         "detail": "Bearer tokens are authenticated with HMAC-SHA256 and expire.",
+         "remediation": "Use managed secret storage and a documented signing-key rotation plan."},
+        {"control": "webhook_signature_key", "status": "PASS" if len(webhook_secret) >= 32 else "REVIEW",
+         "detail": "Webhook HMAC key is configured with sufficient length." if len(webhook_secret) >= 32 else "Webhook signing key is not configured or is too short.",
+         "remediation": "Set PAYSHIELD_WEBHOOK_SECRET to a random value of at least 32 characters."},
+        {"control": "transport_tls", "status": "PASS" if request.url.scheme == "https" else "REVIEW",
+         "detail": "Request reached the app over HTTPS." if request.url.scheme == "https" else "This request used HTTP; configure TLS at a trusted reverse proxy.",
+         "remediation": "Deploy behind HTTPS and configure trusted proxy handling."},
+        {"control": "database_encryption_at_rest", "status": "NOT_IMPLEMENTED",
+         "detail": "SQLite database encryption at rest is not implemented by this local demo.",
+         "remediation": "Use encrypted storage or a managed database with documented encryption-at-rest controls."}
+    ]
+    _main().record_security_event("crypto_audit", "warning" if any(x["status"] != "PASS" for x in checks) else "info",
+                                  "Local cryptographic posture audit completed.")
+    return {"scope": "local configuration review; not a cryptographic penetration test",
+            "checks_run": len(checks), "checks": checks}

@@ -293,7 +293,7 @@ def create_transaction(data: TransactionRequest, user: Annotated[dict, Depends(c
 def list_transactions(user: Annotated[dict, Depends(current_user)]):
     with connect() as db:
         rows = db.execute(
-            "SELECT id, amount, currency, reference FROM transactions WHERE owner_id = ? ORDER BY id DESC",
+            "SELECT t.id, t.amount, t.currency, t.reference, COALESCE(s.status, 'simulated') AS status FROM transactions t LEFT JOIN transaction_status s ON s.transaction_id=t.id WHERE t.owner_id = ? ORDER BY t.id DESC",
             (user["id"],)
         ).fetchall()
     return [dict(row) for row in rows]
@@ -303,7 +303,7 @@ def list_transactions(user: Annotated[dict, Depends(current_user)]):
 def get_transaction(transaction_id: int, user: Annotated[dict, Depends(current_user)]):
     with connect() as db:
         row = db.execute(
-            "SELECT id, amount, currency, reference FROM transactions WHERE id = ? AND owner_id = ?",
+            "SELECT t.id, t.amount, t.currency, t.reference, COALESCE(s.status, 'simulated') AS status FROM transactions t LEFT JOIN transaction_status s ON s.transaction_id=t.id WHERE t.id = ? AND t.owner_id = ?",
             (transaction_id, user["id"])
         ).fetchone()
     if row is None:

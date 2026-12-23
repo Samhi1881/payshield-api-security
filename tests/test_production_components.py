@@ -39,3 +39,25 @@ def test_paypal_client_requires_credentials(monkeypatch):
     monkeypatch.delenv("PAYPAL_CLIENT_SECRET", raising=False)
     with pytest.raises(PayPalConfigurationError, match="credentials"):
         PayPalClient()
+
+
+def test_postgres_local_docker_allows_explicit_ssl_disable(monkeypatch):
+    monkeypatch.setenv(
+        "PAYSHIELD_DATABASE_URL",
+        "postgresql+psycopg://payshield:local-development-only@127.0.0.1:5432/payshield"
+    )
+    monkeypatch.setenv("PAYSHIELD_ENV", "development")
+    monkeypatch.setenv("PAYSHIELD_POSTGRES_SSLMODE", "disable")
+    engine = get_engine()
+    assert engine.url.database == "payshield"
+
+
+def test_postgres_production_rejects_disabled_tls(monkeypatch):
+    monkeypatch.setenv(
+        "PAYSHIELD_DATABASE_URL",
+        "postgresql+psycopg://payshield:password@db.example.test:5432/payshield"
+    )
+    monkeypatch.setenv("PAYSHIELD_ENV", "production")
+    monkeypatch.setenv("PAYSHIELD_POSTGRES_SSLMODE", "disable")
+    with pytest.raises(RuntimeError, match="TLS cannot be disabled"):
+        get_engine()

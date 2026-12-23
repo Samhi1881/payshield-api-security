@@ -1,14 +1,119 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620" role="img" aria-labelledby="title desc">
-<title id="title">PayShield architecture</title><desc id="desc">Browser dashboard and API clients connect to FastAPI, which uses authentication, authorization, security middleware and SQLite. Security tools and CI validate the application.</desc>
-<rect width="1200" height="620" fill="#101827"/><text x="600" y="55" fill="#f8fafc" font-family="Arial" font-size="30" text-anchor="middle" font-weight="bold">PayShield — Security Architecture</text>
-<g font-family="Arial" text-anchor="middle">
-<rect x="65" y="115" width="250" height="105" rx="14" fill="#1e3a5f" stroke="#60a5fa" stroke-width="2"/><text x="190" y="155" fill="#fff" font-size="21">Browser dashboard</text><text x="190" y="187" fill="#dbeafe" font-size="15">Local security command center</text>
-<rect x="475" y="115" width="250" height="105" rx="14" fill="#1e3a5f" stroke="#60a5fa" stroke-width="2"/><text x="600" y="155" fill="#fff" font-size="21">API clients</text><text x="600" y="187" fill="#dbeafe" font-size="15">Bearer-token requests</text>
-<rect x="885" y="115" width="250" height="105" rx="14" fill="#1e3a5f" stroke="#60a5fa" stroke-width="2"/><text x="1010" y="155" fill="#fff" font-size="21">GitHub Actions</text><text x="1010" y="187" fill="#dbeafe" font-size="15">pytest · Bandit · ZAP · pip-audit</text>
-<path d="M190 220 V285 H600 V330 M600 220 V330 M1010 220 V285 H600" fill="none" stroke="#94a3b8" stroke-width="3"/>
-<rect x="365" y="330" width="470" height="105" rx="14" fill="#14532d" stroke="#4ade80" stroke-width="2"/><text x="600" y="372" fill="#fff" font-size="24">FastAPI application</text><text x="600" y="404" fill="#dcfce7" font-size="16">Validation · authn/authz · security headers · rate limiting</text>
-<path d="M600 435 V485 M260 485 H940 M260 485 V520 M600 485 V520 M940 485 V520" fill="none" stroke="#94a3b8" stroke-width="3"/>
-<rect x="95" y="520" width="330" height="75" rx="12" fill="#334155" stroke="#cbd5e1"/><text x="260" y="550" fill="#fff" font-size="19">SQLite demo storage</text><text x="260" y="575" fill="#e2e8f0" font-size="14">Users · transactions · events · token revocations</text>
-<rect x="435" y="520" width="330" height="75" rx="12" fill="#334155" stroke="#cbd5e1"/><text x="600" y="550" fill="#fff" font-size="19">Security tooling</text><text x="600" y="575" fill="#e2e8f0" font-size="14">Passive scan · authz audit · findings · AI helper</text>
-<rect x="775" y="520" width="330" height="75" rx="12" fill="#334155" stroke="#cbd5e1"/><text x="940" y="550" fill="#fff" font-size="19">Optional adapters</text><text x="940" y="575" fill="#e2e8f0" font-size="14">Redis · PostgreSQL · PayPal · field encryption</text>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120" role="img" aria-labelledby="title desc">
+<title id="title">PayShield end-to-end architecture</title>
+<desc id="desc">Monochrome architecture diagram showing client dashboards, FastAPI application services, security engine, SQLite runtime data, optional Redis PostgreSQL PayPal and OpenAI integrations, and GitHub Actions validation.</desc>
+<defs>
+  <style>
+    text{font-family:Arial,Helvetica,sans-serif;fill:#111}
+    .heading{font-size:30px;font-weight:700}.sub{font-size:17px}
+    .panel{fill:#fff;stroke:#111;stroke-width:2.5}.panelHead{fill:#111}
+    .panelTitle{font-size:22px;font-weight:700;fill:#fff}
+    .item{fill:#fff;stroke:#555;stroke-width:1.5}.itemTitle{font-size:18px;font-weight:700}.itemText{font-size:14px}
+    .optional{fill:#fff;stroke:#555;stroke-width:1.8;stroke-dasharray:8 6}
+    .arrow{fill:none;stroke:#111;stroke-width:2.5;marker-end:url(#arrow)}
+    .dashed{fill:none;stroke:#555;stroke-width:2;stroke-dasharray:8 6;marker-end:url(#arrow)}
+    .small{font-size:15px}.tiny{font-size:13px}
+  </style>
+  <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L0 6 L9 3 z" fill="#111"/></marker>
+</defs>
+<rect width="1600" height="1120" fill="#fff"/>
+<text x="800" y="58" text-anchor="middle" class="heading" style="font-size:40px">PayShield</text>
+<text x="800" y="88" text-anchor="middle" class="sub">END-TO-END PAYMENT API SECURITY ARCHITECTURE</text>
+<path d="M70 112H1530" stroke="#111" stroke-width="2"/>
+
+<!-- Client -->
+<rect class="panel" x="45" y="145" width="250" height="610" rx="14"/>
+<rect class="panelHead" x="45" y="145" width="250" height="55" rx="12"/>
+<text class="panelTitle" x="170" y="180" text-anchor="middle">CLIENT LAYER</text>
+<rect class="item" x="70" y="235" width="200" height="105" rx="10"/>
+<text class="itemTitle" x="170" y="275" text-anchor="middle">User / Engineer</text>
+<text class="itemText" x="170" y="302" text-anchor="middle">Browser / API Client</text>
+<path class="arrow" d="M170 340V385"/>
+<rect class="item" x="70" y="390" width="200" height="105" rx="10"/>
+<text class="itemTitle" x="170" y="430" text-anchor="middle">React Dashboard</text>
+<text class="itemText" x="170" y="457" text-anchor="middle">Vite frontend</text>
+<text class="small" x="170" y="530" text-anchor="middle">OR</text>
+<rect class="item" x="70" y="555" width="200" height="105" rx="10"/>
+<text class="itemTitle" x="170" y="595" text-anchor="middle">FastAPI Dashboard</text>
+<text class="itemText" x="170" y="622" text-anchor="middle">Existing local UI</text>
+
+<!-- Application -->
+<rect class="panel" x="335" y="145" width="350" height="610" rx="14"/>
+<rect class="panelHead" x="335" y="145" width="350" height="55" rx="12"/>
+<text class="panelTitle" x="510" y="180" text-anchor="middle">APPLICATION — FASTAPI</text>
+<rect class="item" x="365" y="225" width="290" height="75" rx="9"/>
+<text class="itemTitle" x="510" y="255" text-anchor="middle">API Entry Point</text><text class="itemText" x="510" y="278" text-anchor="middle">Routes · Request handling</text>
+<path class="arrow" d="M510 300V322"/>
+<rect class="item" x="365" y="325" width="290" height="75" rx="9"/>
+<text class="itemTitle" x="510" y="355" text-anchor="middle">Security Middleware</text><text class="itemText" x="510" y="378" text-anchor="middle">Headers · CSP · Cache control</text>
+<path class="arrow" d="M510 400V422"/>
+<rect class="item" x="365" y="425" width="290" height="75" rx="9"/>
+<text class="itemTitle" x="510" y="455" text-anchor="middle">Authentication</text><text class="itemText" x="510" y="478" text-anchor="middle">Register · Login · JWT · Logout</text>
+<path class="arrow" d="M510 500V522"/>
+<rect class="item" x="365" y="525" width="290" height="75" rx="9"/>
+<text class="itemTitle" x="510" y="555" text-anchor="middle">Payment Services</text><text class="itemText" x="510" y="578" text-anchor="middle">Transactions · Tokenized methods</text>
+<path class="arrow" d="M510 600V622"/>
+<rect class="item" x="365" y="625" width="290" height="95" rx="9"/>
+<text class="itemTitle" x="510" y="657" text-anchor="middle">Webhook Handler</text><text class="itemText" x="510" y="682" text-anchor="middle">HMAC · Replay / timestamp checks</text><text class="itemText" x="510" y="702" text-anchor="middle">Provider sequence validation</text>
+
+<!-- Security -->
+<rect class="panel" x="725" y="145" width="390" height="610" rx="14"/>
+<rect class="panelHead" x="725" y="145" width="390" height="55" rx="12"/>
+<text class="panelTitle" x="920" y="180" text-anchor="middle">SECURITY ENGINE</text>
+<g>
+<rect class="item" x="750" y="220" width="340" height="58" rx="8"/><text class="itemTitle" x="920" y="245" text-anchor="middle">Login Rate Limiter</text><text class="itemText" x="920" y="265" text-anchor="middle">Local fallback / Redis adapter</text>
+<rect class="item" x="750" y="288" width="340" height="58" rx="8"/><text class="itemTitle" x="920" y="323" text-anchor="middle">Passive API Scanner</text>
+<rect class="item" x="750" y="356" width="340" height="58" rx="8"/><text class="itemTitle" x="920" y="391" text-anchor="middle">Authorization / IDOR Audit</text>
+<rect class="item" x="750" y="424" width="340" height="58" rx="8"/><text class="itemTitle" x="920" y="449" text-anchor="middle">Vulnerability Register</text><text class="itemText" x="920" y="469" text-anchor="middle">Reviewer retest · CSV / JSON export</text>
+<rect class="item" x="750" y="492" width="340" height="58" rx="8"/><text class="itemTitle" x="920" y="517" text-anchor="middle">Security Events &amp; Analytics</text><text class="itemText" x="920" y="537" text-anchor="middle">Activity · Filters · Heuristic alerts</text>
+<rect class="item" x="750" y="560" width="340" height="58" rx="8"/><text class="itemTitle" x="920" y="595" text-anchor="middle">Cryptographic Posture Audit</text>
+<rect class="item" x="750" y="628" width="340" height="58" rx="8"/><text class="itemTitle" x="920" y="653" text-anchor="middle">AI Vulnerability Explainer</text><text class="itemText" x="920" y="673" text-anchor="middle">Sanitization · Secret redaction</text>
+<rect class="item" x="750" y="696" width="340" height="42" rx="8"/><text class="itemTitle" x="920" y="723" text-anchor="middle">Security Testing Lab</text>
+</g>
+
+<!-- Data -->
+<rect class="panel" x="1155" y="145" width="400" height="280" rx="14"/>
+<rect class="panelHead" x="1155" y="145" width="400" height="55" rx="12"/>
+<text class="panelTitle" x="1355" y="180" text-anchor="middle">RUNTIME DATA LAYER</text>
+<rect class="item" x="1185" y="225" width="340" height="105" rx="9"/>
+<text class="itemTitle" x="1355" y="260" text-anchor="middle">SQLite Database</text>
+<text class="itemText" x="1355" y="285" text-anchor="middle">Users · Transactions · Payment methods</text>
+<text class="itemText" x="1355" y="307" text-anchor="middle">Events · Findings · Webhook records</text>
+<rect class="item" x="1185" y="345" width="340" height="55" rx="9"/>
+<text class="itemTitle" x="1355" y="379" text-anchor="middle">Revoked JWT Token Store</text>
+
+<!-- Optional -->
+<rect class="optional" x="1155" y="455" width="400" height="300" rx="14"/>
+<rect class="panelHead" x="1155" y="455" width="400" height="52" rx="12"/>
+<text class="panelTitle" x="1355" y="488" text-anchor="middle">OPTIONAL / PREPARED</text>
+<text class="tiny" x="1355" y="526" text-anchor="middle">Not fully integrated into runtime routes</text>
+<g class="small">
+<rect class="optional" x="1180" y="542" width="350" height="42" rx="7"/><text x="1355" y="569" text-anchor="middle">Redis — distributed rate limiting</text>
+<rect class="optional" x="1180" y="592" width="350" height="42" rx="7"/><text x="1355" y="619" text-anchor="middle">PostgreSQL — backend / migration utilities</text>
+<rect class="optional" x="1180" y="642" width="350" height="42" rx="7"/><text x="1355" y="669" text-anchor="middle">PayPal REST — create / capture / refund</text>
+<rect class="optional" x="1180" y="692" width="350" height="42" rx="7"/><text x="1355" y="719" text-anchor="middle">OpenAI Responses API — live explanation</text>
+</g>
+
+<!-- Connectors -->
+<path class="arrow" d="M295 455H335"/>
+<path class="arrow" d="M685 455H725"/>
+<path class="arrow" d="M1115 300H1155"/>
+<path class="dashed" d="M1115 670H1135V605H1155"/>
+<path class="dashed" d="M920 755V790"/>
+
+<!-- CI -->
+<rect class="panel" x="160" y="805" width="1280" height="245" rx="14"/>
+<rect class="panelHead" x="160" y="805" width="1280" height="55" rx="12"/>
+<text class="panelTitle" x="800" y="840" text-anchor="middle">SECURITY VALIDATION / CI-CD</text>
+<g>
+<rect class="item" x="205" y="895" width="190" height="95" rx="10"/><text class="itemTitle" x="300" y="933" text-anchor="middle">GitHub</text><text class="itemText" x="300" y="958" text-anchor="middle">Repository</text>
+<path class="arrow" d="M395 943H445"/>
+<rect class="item" x="450" y="895" width="190" height="95" rx="10"/><text class="itemTitle" x="545" y="933" text-anchor="middle">GitHub Actions</text><text class="itemText" x="545" y="958" text-anchor="middle">Workflow</text>
+<path class="arrow" d="M640 943H690"/>
+<rect class="item" x="695" y="895" width="190" height="95" rx="10"/><text class="itemTitle" x="790" y="927" text-anchor="middle">pytest · Bandit</text><text class="itemText" x="790" y="952" text-anchor="middle">pip-audit</text>
+<path class="arrow" d="M885 943H935"/>
+<rect class="item" x="940" y="895" width="190" height="95" rx="10"/><text class="itemTitle" x="1035" y="927" text-anchor="middle">OWASP ZAP</text><text class="itemText" x="1035" y="952" text-anchor="middle">Baseline scan</text>
+<path class="arrow" d="M1130 943H1180"/>
+<rect class="item" x="1185" y="895" width="190" height="95" rx="10"/><text class="itemTitle" x="1280" y="933" text-anchor="middle">Frontend Build</text><text class="itemText" x="1280" y="958" text-anchor="middle">Vite / React</text>
+</g>
+<text class="tiny" x="800" y="1025" text-anchor="middle">Solid borders = implemented runtime components · Dashed borders = optional / prepared integrations</text>
+</svg>

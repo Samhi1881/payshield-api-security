@@ -10,7 +10,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 router = APIRouter()
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
@@ -36,6 +36,11 @@ def _loopback(request: Request):
 
 def _init_tables():
     with _db() as db:
+        db.execute("""CREATE TABLE IF NOT EXISTS transaction_status (
+            transaction_id INTEGER PRIMARY KEY REFERENCES transactions(id),
+            status TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )""")
         db.execute("""CREATE TABLE IF NOT EXISTS payment_methods (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             owner_id INTEGER NOT NULL REFERENCES users(id),
@@ -71,6 +76,7 @@ _init_tables()
 
 
 class PaymentMethodInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     label: str = Field(min_length=2, max_length=40)
     brand: str = Field(pattern="^(visa|mastercard|rupay|amex)$")
     last4: str = Field(pattern="^[0-9]{4}$")
@@ -163,13 +169,19 @@ async def payment_webhook(request: Request):
         raise HTTPException(status_code=400, detail="Webhook body must be valid JSON.")
     event_id = payload.get("event_id")
     event_type = payload.get("type")
+    transaction_id = payload.get("transaction_id")
     if not isinstance(event_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{8,100}", event_id):
         raise HTTPException(status_code=422, detail="A valid event_id is required.")
     if event_type not in ("payment.succeeded", "payment.failed"):
         raise HTTPException(status_code=422, detail="Unsupported payment event type.")
+    if not isinstance(transaction_id, int) or isinstance(transaction_id, bool) or transaction_id <= 0:
+        raise HTTPException(status_code=422, detail="A positive transaction_id is required.")
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     digest = hashlib.sha256(body).hexdigest()
     with _db() as db:
+        transaction = db.execute("SELECT id FROM transactions WHERE id=?", (transaction_id,)).fetchone()
+        if transaction is None:
+            raise HTTPException(status_code=404, detail="Simulated transaction not found.")
         try:
             db.execute("INSERT INTO webhook_receipts(event_id,event_type,received_at,payload_hash) VALUES(?,?,?,?)",
                        (event_id, event_type, now, digest))
@@ -177,8 +189,11 @@ async def payment_webhook(request: Request):
             if "UNIQUE" in str(exc).upper():
                 raise HTTPException(status_code=409, detail="Webhook event has already been processed.")
             raise
+        final_status = "succeeded" if event_type == "payment.succeeded" else "failed"
+        db.execute("INSERT INTO transaction_status(transaction_id,status,updated_at) VALUES(?,?,?) ON CONFLICT(transaction_id) DO UPDATE SET status=excluded.status, updated_at=excluded.updated_at", (transaction_id, final_status, now))
     _main().record_security_event("payment_webhook_verified", "info", "A signed synthetic payment webhook was accepted.")
-    return {"accepted": True, "event_id": event_id, "type": event_type, "payload_sha256": digest}
+    return {"accepted": True, "event_id": event_id, "transaction_id": transaction_id,
+            "type": event_type, "transaction_status": final_status, "payload_sha256": digest}
 
 
 @router.get("/security/findings")

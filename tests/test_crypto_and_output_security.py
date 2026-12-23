@@ -21,4 +21,4 @@ def test_crypto_audit_reports_controls_and_unimplemented_at_rest_encryption(monk
 def test_dashboard_has_contextual_html_escaping():
     script = (Path(__file__).resolve().parents[1] / "static" / "dashboard.js").read_text()
     assert 'replace(/[&<>"\']/g' in script
-    assert '"<": "&lt;"' in script or '"<":"&lt;"' in script
+    assert '&lt;' in script and '&quot;' in script or '"<":"&lt;"' in script

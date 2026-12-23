@@ -3,7 +3,7 @@ import sqlite3
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
@@ -99,9 +99,11 @@ def health():
     return {"status": "ok", "service": "payshield-payment-api"}
 
 
-@app.post("/security/scan")
-def security_scan():
-    """Run the existing non-destructive scanner against this loopback API."""
+@app.post("/security/scan", include_in_schema=False)
+def security_scan(request: Request):
+    """Run the existing non-destructive scanner from a loopback client only."""
+    if request.client is None or request.client.host not in ("127.0.0.1", "::1", "localhost"):
+        raise HTTPException(status_code=403, detail="Dashboard scans are restricted to loopback clients.")
     try:
         return run_passive_scan("http://127.0.0.1:8000")
     except Exception as exc:

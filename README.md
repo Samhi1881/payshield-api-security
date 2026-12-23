@@ -10,7 +10,7 @@ An educational, local-first payment API security lab. It combines a deliberately
 - Password hashing with scrypt and signed, expiring bearer tokens.
 - Server-side ownership checks to prevent broken object-level authorization (BOLA/IDOR).
 - Input validation, amount limits, and security response headers.
-- Pytest security regression tests.
+- Pytest security regression tests, including OWASP-oriented authentication, BOLA, and input-boundary cases.
 - A local scanner for checking the API's security headers and unauthenticated access.
 - A structured finding catalogue with severity, impact, evidence, and remediation guidance.
 
@@ -70,6 +70,7 @@ The scanner targets only `http://127.0.0.1:8000` by default. It does not attempt
 - [x] Security regression tests
 - [x] Local passive security scanner
 - [x] Finding catalogue and remediation guidance
+- [x] Add OWASP-oriented regression coverage matrix (focused subset; gaps documented)
 - [ ] Add threat-model diagram and STRIDE walkthrough
 - [ ] Add optional OWASP ZAP baseline integration
 - [ ] Add AI-generated explanations with prompt-injection and data-leakage safeguards

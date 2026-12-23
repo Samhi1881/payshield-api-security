@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from app.security import create_token, hash_password, read_token, verify_password
 from tools.owasp_api_scanner import scan as run_passive_scan
 from tools.authz_audit import run_audit as run_authorization_audit
+from app.rate_limit import check_login_attempt
 
 ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = ROOT / "payshield.db"
@@ -140,7 +141,12 @@ def register(data: RegisterRequest):
 
 
 @app.post("/auth/login")
-def login(data: LoginRequest):
+def login(data: LoginRequest, request: Request):
+    client_key = request.client.host if request.client else "unknown"
+    allowed, retry_after = check_login_attempt(client_key)
+    if not allowed:
+        raise HTTPException(status_code=429, detail="Too many login attempts. Try again later.",
+                            headers={"Retry-After": str(retry_after)})
     with connect() as db:
         user = db.execute("SELECT id, email, password_hash FROM users WHERE email = ?",
                           (data.email.strip().lower(),)).fetchone()

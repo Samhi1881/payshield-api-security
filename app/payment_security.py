@@ -9,6 +9,7 @@ import requests
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from app.webhook_ordering import apply_status_transition
 from pydantic import BaseModel, ConfigDict, Field
 
 router = APIRouter()
@@ -38,7 +39,8 @@ def _init_tables():
         db.execute("""CREATE TABLE IF NOT EXISTS transaction_status (
             transaction_id INTEGER PRIMARY KEY REFERENCES transactions(id),
             status TEXT NOT NULL,
-            updated_at TEXT NOT NULL
+            updated_at TEXT NOT NULL,
+            provider_sequence INTEGER NOT NULL DEFAULT 0
         )""")
         db.execute("""CREATE TABLE IF NOT EXISTS payment_methods (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -171,6 +173,9 @@ async def payment_webhook(request: Request):
     event_id = payload.get("event_id")
     event_type = payload.get("type")
     transaction_id = payload.get("transaction_id")
+    provider_sequence = payload.get("sequence")
+    if not isinstance(provider_sequence, int) or isinstance(provider_sequence, bool) or provider_sequence < 1:
+        raise HTTPException(status_code=422, detail="A positive provider sequence is required.")
     if not isinstance(event_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{8,100}", event_id):
         raise HTTPException(status_code=422, detail="A valid event_id is required.")
     if event_type not in ("payment.succeeded", "payment.failed"):
@@ -191,7 +196,7 @@ async def payment_webhook(request: Request):
                 raise HTTPException(status_code=409, detail="Webhook event has already been processed.")
             raise
         final_status = "succeeded" if event_type == "payment.succeeded" else "failed"
-        db.execute("INSERT INTO transaction_status(transaction_id,status,updated_at) VALUES(?,?,?) ON CONFLICT(transaction_id) DO UPDATE SET status=excluded.status, updated_at=excluded.updated_at", (transaction_id, final_status, now))
+        apply_status_transition(db, transaction_id, final_status, provider_sequence, now)
     _main().record_security_event("payment_webhook_verified", "info", "A signed synthetic payment webhook was accepted.")
     return {"accepted": True, "event_id": event_id, "transaction_id": transaction_id,
             "type": event_type, "transaction_status": final_status, "payload_sha256": digest}

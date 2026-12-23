@@ -105,3 +105,47 @@ def test_paypal_webhook_verification_calls_server_side_verification(monkeypatch)
     verification = calls[-1][1]["json"]
     assert verification["webhook_id"] == "synthetic-webhook"
     assert verification["webhook_event"]["id"] == "synthetic-event"
+
+
+def test_paypal_capture_uses_idempotency_key(monkeypatch):
+    configure_paypal(monkeypatch)
+    calls = []
+
+    def fake_post(url, **kwargs):
+        calls.append((url, kwargs))
+        if url.endswith("/v1/oauth2/token"):
+            return FakeResponse({"access_token": "synthetic-access-token"})
+        return FakeResponse({"id": "CAPTURE-SYNTHETIC", "status": "COMPLETED"})
+
+    monkeypatch.setattr("app.payment_provider.requests.post", fake_post)
+    result = PayPalClient().capture_order("ORDER-12345", "capture-request-0001")
+    assert result["status"] == "COMPLETED"
+    assert calls[-1][1]["headers"]["PayPal-Request-Id"] == "capture-request-0001"
+
+
+def test_paypal_partial_refund_validates_and_sends_amount(monkeypatch):
+    configure_paypal(monkeypatch)
+    calls = []
+
+    def fake_post(url, **kwargs):
+        calls.append((url, kwargs))
+        if url.endswith("/v1/oauth2/token"):
+            return FakeResponse({"access_token": "synthetic-access-token"})
+        return FakeResponse({"id": "REFUND-SYNTHETIC", "status": "PENDING"})
+
+    monkeypatch.setattr("app.payment_provider.requests.post", fake_post)
+    result = PayPalClient().refund_capture(
+        "CAPTURE-12345", "refund-request-0001", "2.50", "USD"
+    )
+    assert result["id"] == "REFUND-SYNTHETIC"
+    assert calls[-1][1]["json"]["amount"] == {"value": "2.50", "currency_code": "USD"}
+
+
+def test_paypal_refund_rejects_invalid_idempotency_key_before_network(monkeypatch):
+    configure_paypal(monkeypatch)
+    monkeypatch.setattr(
+        "app.payment_provider.requests.post",
+        lambda *args, **kwargs: pytest.fail("Network must not be called for invalid idempotency key"),
+    )
+    with pytest.raises(ValueError, match="idempotency"):
+        PayPalClient().refund_capture("CAPTURE-12345", "bad")

@@ -62,7 +62,7 @@ def _init_tables():
         if "token_reference_hash" not in columns:
             db.execute("ALTER TABLE payment_methods ADD COLUMN token_reference_hash TEXT")
         # Backfill fingerprints for legacy plaintext rows when encryption is configured.
-        from app.crypto_storage import token_fingerprint, is_encrypted
+        from app.crypto_storage import token_fingerprint, is_encrypted, encrypt_value
         encryption_configured = bool(os.getenv("PAYSHIELD_DATA_ENCRYPTION_KEY"))
         legacy_rows = db.execute(
             "SELECT id, token_reference FROM payment_methods WHERE token_reference_hash IS NULL"

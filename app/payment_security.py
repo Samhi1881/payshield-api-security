@@ -324,13 +324,14 @@ def crypto_audit(request: Request):
     """Report implemented cryptographic controls and explicitly flag absent at-rest encryption."""
     _loopback(request)
     webhook_secret = os.getenv("PAYSHIELD_WEBHOOK_SECRET", "")
+    signing_secret = os.getenv("PAYSHIELD_SECRET", "")
     checks = [
         {"control": "password_storage", "status": "PASS",
          "detail": "Passwords are stored as scrypt-derived hashes, not plaintext.",
          "remediation": "Keep work factors reviewed and support credential rotation/recovery."},
-        {"control": "token_integrity", "status": "PASS",
-         "detail": "Bearer tokens are authenticated with HMAC-SHA256 and expire.",
-         "remediation": "Use managed secret storage and a documented signing-key rotation plan."},
+        {"control": "token_integrity", "status": "PASS" if len(signing_secret) >= 32 else "REVIEW",
+         "detail": "JWTs use HS256 with issuer, audience, expiry and JTI validation." if len(signing_secret) >= 32 else "The app is using its local development signing-key fallback.",
+         "remediation": "Set PAYSHIELD_SECRET to a random 32+ character value using a secret manager; rotate it using a documented process."},
         {"control": "webhook_signature_key", "status": "PASS" if len(webhook_secret) >= 32 else "REVIEW",
          "detail": "Webhook HMAC key is configured with sufficient length." if len(webhook_secret) >= 32 else "Webhook signing key is not configured or is too short.",
          "remediation": "Set PAYSHIELD_WEBHOOK_SECRET to a random value of at least 32 characters."},

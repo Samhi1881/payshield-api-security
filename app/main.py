@@ -385,3 +385,8 @@ def export_security_events(request: Request):
     from fastapi.responses import Response
     return Response(content=output.getvalue(), media_type="text/csv",
                     headers={"Content-Disposition": "attachment; filename=payshield-security-events.csv"})
+
+
+# Extended payment and vulnerability-management capabilities.
+from app.payment_security import router as payment_security_router
+app.include_router(payment_security_router)

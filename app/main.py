@@ -1,6 +1,8 @@
 """PayShield simulated payment API. Local educational use only."""
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
+import csv
+import io
 from pathlib import Path
 from typing import Annotated
 
@@ -224,15 +226,75 @@ def get_transaction(transaction_id: int, user: Annotated[dict, Depends(current_u
 
 
 
-@app.get("/security/events", include_in_schema=False)
-def security_events(request: Request, limit: int = 50):
-    """Return recent event metadata to the local dashboard only."""
+def require_loopback(request: Request):
     if request.client is None or request.client.host not in ("127.0.0.1", "::1", "localhost"):
-        raise HTTPException(status_code=403, detail="Security event history is restricted to loopback clients.")
+        raise HTTPException(status_code=403, detail="Security monitoring is restricted to loopback clients.")
+
+
+@app.get("/security/events", include_in_schema=False)
+def security_events(request: Request, limit: int = 50, severity: str = "all", event_type: str = "all"):
+    """Return filtered recent event metadata to the local dashboard only."""
+    require_loopback(request)
     safe_limit = max(1, min(limit, 100))
+    clauses = []
+    params = []
+    if severity in ("info", "warning", "error"):
+        clauses.append("severity = ?")
+        params.append(severity)
+    if event_type != "all" and event_type.replace("_", "").isalnum():
+        clauses.append("event_type = ?")
+        params.append(event_type)
+    where = " WHERE " + " AND ".join(clauses) if clauses else ""
     with connect() as db:
         rows = db.execute(
-            "SELECT id, created_at, event_type, severity, description FROM security_events ORDER BY id DESC LIMIT ?",
-            (safe_limit,)
+            "SELECT id, created_at, event_type, severity, description FROM security_events" +
+            where + " ORDER BY id DESC LIMIT ?", (*params, safe_limit)
         ).fetchall()
     return {"events": [dict(row) for row in rows], "count": len(rows)}
+
+
+@app.get("/security/analytics", include_in_schema=False)
+def security_analytics(request: Request):
+    """Summarize event activity over the last 24 hours and flag repeated failures."""
+    require_loopback(request)
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+    recent_cutoff = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+    with connect() as db:
+        rows = db.execute(
+            "SELECT event_type, severity, COUNT(*) AS total FROM security_events WHERE created_at >= ? GROUP BY event_type, severity",
+            (cutoff,)
+        ).fetchall()
+        failed = db.execute(
+            "SELECT COUNT(*) FROM security_events WHERE event_type = 'login_failed' AND created_at >= ?",
+            (recent_cutoff,)
+        ).fetchone()[0]
+        total = db.execute(
+            "SELECT COUNT(*) FROM security_events WHERE created_at >= ?", (cutoff,)
+        ).fetchone()[0]
+    breakdown = [{"event_type": row["event_type"], "severity": row["severity"], "count": row["total"]} for row in rows]
+    alerts = []
+    if failed >= 5:
+        alerts.append({"severity": "warning", "title": "Repeated failed login attempts",
+                       "detail": f"{failed} failed login attempts recorded in the last 5 minutes."})
+    return {"window_hours": 24, "total_events": total, "failed_logins_24h": sum(x["count"] for x in breakdown if x["event_type"] == "login_failed"),
+            "successful_logins_24h": sum(x["count"] for x in breakdown if x["event_type"] == "login_succeeded"),
+            "rate_limited_24h": sum(x["count"] for x in breakdown if x["event_type"] == "login_rate_limited"),
+            "breakdown": breakdown, "alerts": alerts, "detection_rule": "5 or more failed logins in a rolling 5-minute window"}
+
+
+@app.get("/security/events/export", include_in_schema=False)
+def export_security_events(request: Request):
+    """Export recent event metadata as CSV; credentials and payment fields are never included."""
+    require_loopback(request)
+    with connect() as db:
+        rows = db.execute(
+            "SELECT id, created_at, event_type, severity, description FROM security_events ORDER BY id DESC LIMIT 1000"
+        ).fetchall()
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["id", "created_at_utc", "event_type", "severity", "description"])
+    for row in rows:
+        writer.writerow([row["id"], row["created_at"], row["event_type"], row["severity"], row["description"]])
+    from fastapi.responses import Response
+    return Response(content=output.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=payshield-security-events.csv"})

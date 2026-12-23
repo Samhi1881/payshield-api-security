@@ -38,6 +38,12 @@ def finding(check_id, severity, title, evidence, remediation, category):
     }
 
 
+def server_banner_discloses_version(server_header):
+    """Return True only when the banner reveals a numeric software version."""
+    import re
+    return bool(server_header and re.search(r"\\b\\d+\\.\\d+(?:\\.\\d+)?\\b", server_header))
+
+
 def scan(base_url=BASE_URL):
     base_url = validate_target(base_url)
     findings = []
@@ -69,11 +75,11 @@ def scan(base_url=BASE_URL):
 
     checks += 1
     server_header = health.headers.get("server")
-    if server_header:
+    if server_banner_discloses_version(server_header):
         findings.append(finding(
-            "INFO-001", "low", "Server banner is exposed",
+            "INFO-001", "low", "Server version is disclosed",
             f"Server response header: {server_header}",
-            "Consider suppressing detailed server/version banners at the deployment layer.",
+            "Suppress detailed software version banners at the deployment layer.",
             "Information Disclosure"
         ))
 

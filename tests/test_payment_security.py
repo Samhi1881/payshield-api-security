@@ -132,3 +132,37 @@ def test_webhook_rejects_stale_provider_sequence(monkeypatch):
     current = client.get("/transactions/" + str(transaction["id"]), headers=user_headers)
     assert current.status_code == 200
     assert current.json()["status"] == "succeeded"
+
+
+def test_payment_token_is_encrypted_at_rest_when_key_configured(monkeypatch):
+    from cryptography.fernet import Fernet
+    from app.crypto_storage import decrypt_value
+    from app.main import connect
+
+    monkeypatch.setenv("PAYSHIELD_DATA_ENCRYPTION_KEY", Fernet.generate_key().decode("ascii"))
+    headers = auth("payment-encrypted@example.test")
+    token = "tok_sensitive_synthetic_0002"
+    response = client.post("/payment-methods", headers=headers, json={
+        "label": "Encrypted card", "brand": "visa", "last4": "4242",
+        "token_reference": token
+    })
+    assert response.status_code == 201
+    assert response.json()["storage_encrypted"] is True
+    with connect() as db:
+        row = db.execute(
+            "SELECT token_reference, token_reference_hash FROM payment_methods WHERE id=?",
+            (response.json()["id"],)
+        ).fetchone()
+    assert row["token_reference"] != token
+    assert decrypt_value(row["token_reference"]) == token
+    assert row["token_reference_hash"]
+
+
+def test_duplicate_payment_token_rejected_with_encryption(monkeypatch):
+    from cryptography.fernet import Fernet
+    monkeypatch.setenv("PAYSHIELD_DATA_ENCRYPTION_KEY", Fernet.generate_key().decode("ascii"))
+    headers = auth("payment-duplicate@example.test")
+    payload = {"label": "Card", "brand": "visa", "last4": "4242",
+               "token_reference": "tok_duplicate_synthetic_0003"}
+    assert client.post("/payment-methods", headers=headers, json=payload).status_code == 201
+    assert client.post("/payment-methods", headers=headers, json=payload).status_code == 409

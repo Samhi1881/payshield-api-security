@@ -44,6 +44,12 @@ def is_encrypted(value: str) -> bool:
 
 def token_fingerprint(value: str) -> str:
     """Stable keyed digest for uniqueness; never store the raw token as an index."""
-    key = _key()
+    if os.getenv("PAYSHIELD_DATA_ENCRYPTION_KEY"):
+        key = _key()
+    elif os.getenv("PAYSHIELD_ENV", "development").lower() == "production":
+        raise RuntimeError("PAYSHIELD_DATA_ENCRYPTION_KEY is required in production.")
+    else:
+        # Local demo fallback only; configure the key to use keyed fingerprints.
+        key = b"payshield-local-development-fingerprint"
     return hmac.new(key, b"payshield-token-lookup:" + value.encode("utf-8"),
                     hashlib.sha256).hexdigest()

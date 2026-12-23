@@ -69,12 +69,25 @@ def migrate_sqlite(source: str):
                     VALUES(:jti,:expires_at,:revoked_at) ON CONFLICT(jti) DO NOTHING"""), record)
             copied["revoked_tokens"] = len(revoked)
 
-            for table in ("users", "transactions", "security_events"):
-                target.execute(text(
-                    "SELECT setval(pg_get_serial_sequence(:table_name, 'id'), "
-                    "GREATEST(COALESCE((SELECT MAX(id) FROM " + table + "), 1), 1), "
-                    "EXISTS(SELECT 1 FROM " + table + "))"
-                ), {"table_name": table})
+            sequence_updates = {
+                "users": """
+                    SELECT setval(pg_get_serial_sequence('users', 'id'),
+                        GREATEST(COALESCE(MAX(id), 1), 1), COUNT(*) > 0)
+                    FROM users
+                """,
+                "transactions": """
+                    SELECT setval(pg_get_serial_sequence('transactions', 'id'),
+                        GREATEST(COALESCE(MAX(id), 1), 1), COUNT(*) > 0)
+                    FROM transactions
+                """,
+                "security_events": """
+                    SELECT setval(pg_get_serial_sequence('security_events', 'id'),
+                        GREATEST(COALESCE(MAX(id), 1), 1), COUNT(*) > 0)
+                    FROM security_events
+                """,
+            }
+            for statement in sequence_updates.values():
+                target.execute(text(statement))
     finally:
         sqlite_db.close()
     return {"source": str(source_path), "copied_rows": copied,

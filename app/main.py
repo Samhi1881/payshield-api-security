@@ -322,19 +322,20 @@ def security_events(request: Request, limit: int = 50, severity: str = "all", ev
     """Return filtered recent event metadata to the local dashboard only."""
     require_loopback(request)
     safe_limit = max(1, min(limit, 100))
-    clauses = []
-    params = []
-    if severity in ("info", "warning", "error"):
-        clauses.append("severity = ?")
-        params.append(severity)
-    if event_type != "all" and event_type.replace("_", "").isalnum():
-        clauses.append("event_type = ?")
-        params.append(event_type)
-    where = " WHERE " + " AND ".join(clauses) if clauses else ""
+    # Keep the SQL statement static; user-controlled filters are values only.
+    safe_severity = severity if severity in ("info", "warning", "error") else "all"
+    safe_event_type = (
+        event_type if event_type != "all" and event_type.replace("_", "").isalnum()
+        else "all"
+    )
     with connect() as db:
         rows = db.execute(
-            "SELECT id, created_at, event_type, severity, description FROM security_events" +
-            where + " ORDER BY id DESC LIMIT ?", (*params, safe_limit)
+            """SELECT id, created_at, event_type, severity, description
+               FROM security_events
+               WHERE (? = 'all' OR severity = ?)
+                 AND (? = 'all' OR event_type = ?)
+               ORDER BY id DESC LIMIT ?""",
+            (safe_severity, safe_severity, safe_event_type, safe_event_type, safe_limit)
         ).fetchall()
     return {"events": [dict(row) for row in rows], "count": len(rows)}
 

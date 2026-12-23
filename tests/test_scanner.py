@@ -1,6 +1,6 @@
 import pytest
 
-from tools.owasp_api_scanner import validate_target, finding
+from tools.owasp_api_scanner import validate_target, finding, server_banner_discloses_version
 
 
 def test_scanner_allows_loopback_http_targets():
@@ -20,3 +20,11 @@ def test_finding_contains_actionable_fields():
     assert item["severity"] == "medium"
     assert item["evidence"]
     assert item["remediation"]
+
+
+def test_generic_server_name_without_version_is_not_flagged():
+    assert server_banner_discloses_version("uvicorn") is False
+
+
+def test_server_banner_with_numeric_version_is_flagged():
+    assert server_banner_discloses_version("uvicorn/0.30.1") is True

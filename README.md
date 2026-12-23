@@ -7,10 +7,11 @@ An educational, local-first payment API security lab. It combines a deliberately
 ## What is included
 
 - FastAPI payment API with registration, login, transaction creation, and owner-scoped transaction history.
-- Password hashing with scrypt, signed expiring bearer tokens, and a process-local login rate limit (5 attempts per IP per 60 seconds).
+- Password hashing with scrypt, signed expiring bearer tokens with unique token IDs and persistent logout/revocation, and a process-local login rate limit (5 attempts per IP per 60 seconds).
 - Server-side ownership checks to prevent broken object-level authorization (BOLA/IDOR).
 - Input validation, amount limits, and security response headers.
-- Pytest security regression tests, including OWASP-oriented authentication, BOLA, and input-boundary cases.
+- Pytest security regression tests, including OWASP-oriented authentication, BOLA, input boundaries, and token revocation.
+- GitHub Actions CI for tests, Bandit static analysis, and pip-audit dependency checks.
 - A local scanner for checking the API's security headers and unauthenticated access.
 - A structured finding catalogue with severity, impact, evidence, and remediation guidance.
 - A dark local security dashboard with passive scanning, authorization auditing, and a persistent security event timeline. Event descriptions intentionally exclude credentials and raw payment data.
@@ -46,9 +47,9 @@ The scanner targets only `http://127.0.0.1:8000` by default. It does not attempt
 2. Log in as each user and create a transaction.
 3. Verify each user can see only their own transaction history.
 4. Run the security tests and local scanner.
-5. For the controlled detection demo, enable the local lab with `POST /security/lab/simulate-misconfiguration`, run `POST /security/scan`, and confirm the `CFG-X-FRAME-OPTIONS` finding.
-6. Restore secure behavior with `POST /security/lab/restore`, rerun the scan, and confirm the finding disappears.
-7. Review `docs/security-findings.md` for the risk and remediation model.
+5. Use the dashboard lab controls to simulate the missing-header issue, run the passive scan, restore the configuration, and verify the header.
+6. Run the AI Security Testing Lab from the dashboard. It is deterministic and does not call a live LLM.
+7. Review the STRIDE, OWASP mapping, engineering playbook and assessment report template in `docs/`.
 
 ## API endpoints
 
@@ -66,6 +67,7 @@ The scanner targets only `http://127.0.0.1:8000` by default. It does not attempt
 | POST | `/security/lab/ai-security-checks` | Run deterministic synthetic AI-security scenarios (loopback only) |
 | POST | `/auth/register` | Create a demo user |
 | POST | `/auth/login` | Obtain a bearer token |
+| POST | `/auth/logout` | Revoke the presented bearer token until expiry |
 | POST | `/transactions` | Create a simulated transaction |
 | GET | `/transactions` | List the current user's transactions |
 | GET | `/transactions/{transaction_id}` | Read an owned transaction |
@@ -74,7 +76,7 @@ The scanner targets only `http://127.0.0.1:8000` by default. It does not attempt
 
 - The API never accepts raw card details. Transaction records contain only a fake reference and amount.
 - Passwords are stored as scrypt hashes, not plaintext.
-- Tokens are HMAC-signed, time-limited, and verified server-side.
+- Tokens are HMAC-signed, time-limited, uniquely identified, and verified server-side. Logout revokes a token until its expiry.
 - Transaction reads enforce ownership in the database query.
 - Amounts are positive and bounded; currency is allow-listed.
 - This is a learning project, not a production payment processor or a substitute for a security review.
@@ -93,8 +95,13 @@ The scanner targets only `http://127.0.0.1:8000` by default. It does not attempt
 - [x] Add STRIDE/CIA threat model and OWASP API Security Top 10 coverage mapping
 - [x] Add AI security scenario lab for prompt injection, data leakage, tool safety and cross-user isolation (deterministic simulation; no live LLM)
 - [x] Add security engineering playbook for TLS, networking, OS, Burp Suite, Wireshark, Nmap and cloud design exercises
-- [ ] Add optional OWASP ZAP baseline integration
+- [x] Add persistent bearer-token revocation and logout endpoint
+- [x] Add GitHub Actions tests, Bandit static analysis and pip-audit dependency checks
+- [x] Add a professional security assessment report template
+- [ ] Run Burp Suite / Wireshark / Nmap exercises on localhost and attach evidence
+- [ ] Complete a real TLS-enabled deployment and document secret/database protection
 - [ ] Integrate and evaluate a real LLM with a separately reviewed prompt-injection and data-leakage test harness
+- [ ] Add an OWASP ZAP baseline run against localhost and review findings
 
 ## Responsible use
 

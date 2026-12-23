@@ -1,4 +1,4 @@
-name: PayShield security checks
+name: PayShield security checks # includes JWT, payment, AI and DAST regression suites
 
 on:
   workflow_dispatch:

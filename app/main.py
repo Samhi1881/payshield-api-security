@@ -55,6 +55,11 @@ def init_db():
             severity TEXT NOT NULL,
             description TEXT NOT NULL
         )""")
+        db.execute("""CREATE TABLE IF NOT EXISTS revoked_tokens (
+            jti TEXT PRIMARY KEY,
+            expires_at INTEGER NOT NULL,
+            revoked_at TEXT NOT NULL
+        )""")
 
 
 init_db()
@@ -110,6 +115,9 @@ def current_user(credentials: Annotated[HTTPAuthorizationCredentials | None, Dep
     if payload is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token")
     with connect() as db:
+        revoked = db.execute("SELECT 1 FROM revoked_tokens WHERE jti = ?", (payload["jti"],)).fetchone()
+        if revoked:
+            raise HTTPException(status_code=401, detail="Token has been revoked")
         user = db.execute("SELECT id, email FROM users WHERE id = ?", (payload["sub"],)).fetchone()
     if user is None:
         raise HTTPException(status_code=401, detail="User not found")
@@ -228,6 +236,24 @@ def register(data: RegisterRequest):
             raise HTTPException(status_code=409, detail="Account already exists")
     record_security_event("account_registered", "info", "A new synthetic API account was registered.")
     return {"id": user_id, "email": email}
+
+
+@app.post("/auth/logout")
+def logout(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]):
+    """Revoke the presented bearer token until its original expiry."""
+    if credentials is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    payload = read_token(credentials.credentials)
+    if payload is None:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    with connect() as db:
+        db.execute(
+            "INSERT OR IGNORE INTO revoked_tokens(jti, expires_at, revoked_at) VALUES (?, ?, ?)",
+            (payload["jti"], payload["exp"], datetime.now(timezone.utc).isoformat(timespec="seconds"))
+        )
+        db.execute("DELETE FROM revoked_tokens WHERE expires_at < ?", (int(datetime.now(timezone.utc).timestamp()),))
+    record_security_event("token_revoked", "info", "A bearer token was revoked by its owner.")
+    return {"revoked": True, "message": "Bearer token revoked."}
 
 
 @app.post("/auth/login")

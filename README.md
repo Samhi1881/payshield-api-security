@@ -15,6 +15,7 @@ An educational, local-first payment API security lab. It combines a deliberately
 - A structured finding catalogue with severity, impact, evidence, and remediation guidance.
 - A dark local security dashboard with passive scanning, authorization auditing, and a persistent security event timeline. Event descriptions intentionally exclude credentials and raw payment data.
 - Security monitoring with 10-second auto-refresh, severity/type filters, 24-hour event analytics, a repeated-failed-login heuristic, and CSV audit export.
+- Reversible local misconfiguration lab: temporarily omit `X-Frame-Options` from `/health`, detect it with the passive scanner, then restore the secure header. Lab controls are loopback-only and disabled by default.
 
 ## Quick start
 
@@ -43,7 +44,9 @@ The scanner targets only `http://127.0.0.1:8000` by default. It does not attempt
 2. Log in as each user and create a transaction.
 3. Verify each user can see only their own transaction history.
 4. Run the security tests and local scanner.
-5. Review `docs/security-findings.md` for the risk and remediation model.
+5. For the controlled detection demo, enable the local lab with `POST /security/lab/simulate-misconfiguration`, run `POST /security/scan`, and confirm the `CFG-X-FRAME-OPTIONS` finding.
+6. Restore secure behavior with `POST /security/lab/restore`, rerun the scan, and confirm the finding disappears.
+7. Review `docs/security-findings.md` for the risk and remediation model.
 
 ## API endpoints
 

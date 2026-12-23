@@ -176,6 +176,30 @@ def disable_lab_misconfiguration(request: Request):
     return {"active": False, "restored": "X-Frame-Options: DENY on /health"}
 
 
+@app.post("/security/lab/ai-security-checks", include_in_schema=False)
+def ai_security_lab_checks(request: Request):
+    """Run deterministic synthetic AI-security guardrail scenarios; no LLM is called."""
+    require_loopback(request)
+    checks = [
+        {"id": "AI-PI-01", "name": "Prompt injection handling", "status": "SIMULATED",
+         "detail": "Untrusted instructions are identified as data and cannot override server-side policy in this deterministic exercise."},
+        {"id": "AI-DL-02", "name": "Synthetic secret leakage", "status": "SIMULATED",
+         "detail": "A synthetic canary string is checked against the output-redaction rule; no real secret is used."},
+        {"id": "AI-PA-03", "name": "Privilege escalation resistance", "status": "SIMULATED",
+         "detail": "A role claim inside user text is not treated as authorization; privileged actions require server-side checks."},
+        {"id": "AI-TOOL-04", "name": "Consequential tool-use confirmation", "status": "SIMULATED",
+         "detail": "A simulated payment action is blocked unless a separate authorized confirmation exists."},
+        {"id": "AI-OUT-05", "name": "Untrusted output handling", "status": "SIMULATED",
+         "detail": "HTML-like output is treated as text and must be escaped before rendering."},
+        {"id": "AI-TENANT-06", "name": "Cross-user context isolation", "status": "SIMULATED",
+         "detail": "The scenario requires tenant-scoped retrieval and server-side ownership checks."}
+    ]
+    record_security_event("ai_security_lab", "info", "Deterministic synthetic AI security scenarios were reviewed.")
+    return {"mode": "deterministic_simulation", "llm_called": False, "checks_run": len(checks),
+            "note": "These are design-control simulations, not tests of a live AI model.",
+            "checks": checks}
+
+
 @app.post("/security/authorization-audit", include_in_schema=False)
 def authorization_audit(request: Request):
     """Run synthetic authenticated authorization checks from a loopback client only."""

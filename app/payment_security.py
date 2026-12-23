@@ -345,3 +345,38 @@ def crypto_audit(request: Request):
                                   "Local cryptographic posture audit completed.")
     return {"scope": "local configuration review; not a cryptographic penetration test",
             "checks_run": len(checks), "checks": checks}
+
+
+@router.get("/security/findings/export")
+def export_findings(request: Request, format: str = "csv"):
+    """Export the local vulnerability register as CSV or JSON for assessment evidence."""
+    _loopback(request)
+    if format not in ("csv", "json"):
+        raise HTTPException(status_code=422, detail="format must be csv or json.")
+    with _db() as db:
+        rows = db.execute(
+            """SELECT id,title,category,severity,affected_component,evidence,impact,
+                      remediation,status,created_at,updated_at,retest_evidence
+               FROM vulnerability_findings ORDER BY id DESC"""
+        ).fetchall()
+    records = [dict(row) for row in rows]
+    if format == "json":
+        from fastapi.responses import Response
+        return Response(
+            content=json.dumps({"count": len(records), "findings": records}, indent=2),
+            media_type="application/json",
+            headers={"Content-Disposition": "attachment; filename=payshield-findings.json"}
+        )
+    import csv
+    import io
+    output = io.StringIO()
+    columns = ["id", "title", "category", "severity", "affected_component", "evidence",
+               "impact", "remediation", "status", "created_at", "updated_at", "retest_evidence"]
+    writer = csv.DictWriter(output, fieldnames=columns)
+    writer.writeheader()
+    writer.writerows(records)
+    from fastapi.responses import Response
+    return Response(
+        content=output.getvalue(), media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=payshield-findings.csv"}
+    )

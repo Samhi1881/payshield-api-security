@@ -8,7 +8,16 @@ import time
 import uuid
 from typing import Any
 
-_SECRET = os.getenv("PAYSHIELD_SECRET", "local-development-secret-change-me").encode()
+_APP_ENV = os.getenv("PAYSHIELD_ENV", "development").lower()
+_SECRET_VALUE = os.getenv("PAYSHIELD_SECRET")
+if _APP_ENV == "production" and not _SECRET_VALUE:
+    raise RuntimeError("PAYSHIELD_SECRET must be configured in production.")
+if _SECRET_VALUE and len(_SECRET_VALUE) < 32:
+    raise RuntimeError("PAYSHIELD_SECRET must contain at least 32 characters.")
+if not _SECRET_VALUE:
+    # Deliberately fixed local-only key; never use this fallback in deployment.
+    _SECRET_VALUE = "local-development-secret-change-me"
+_SECRET = _SECRET_VALUE.encode()
 _TOKEN_TTL = 60 * 60
 
 

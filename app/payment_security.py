@@ -54,9 +54,34 @@ def _init_tables():
             label TEXT NOT NULL,
             brand TEXT NOT NULL,
             last4 TEXT NOT NULL,
-            token_reference TEXT NOT NULL UNIQUE,
+            token_reference TEXT NOT NULL,
+            token_reference_hash TEXT UNIQUE,
             created_at TEXT NOT NULL
         )""")
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(payment_methods)").fetchall()}
+        if "token_reference_hash" not in columns:
+            db.execute("ALTER TABLE payment_methods ADD COLUMN token_reference_hash TEXT")
+        # Backfill fingerprints for legacy plaintext rows when encryption is configured.
+        from app.crypto_storage import token_fingerprint, is_encrypted
+        encryption_configured = bool(os.getenv("PAYSHIELD_DATA_ENCRYPTION_KEY"))
+        legacy_rows = db.execute(
+            "SELECT id, token_reference FROM payment_methods WHERE token_reference_hash IS NULL"
+        ).fetchall()
+        for legacy in legacy_rows:
+            raw = legacy["token_reference"]
+            if encryption_configured and not is_encrypted(raw):
+                fingerprint = token_fingerprint(raw)
+                encrypted = encrypt_value(raw)
+                db.execute(
+                    "UPDATE payment_methods SET token_reference=?, token_reference_hash=? WHERE id=?",
+                    (encrypted, fingerprint, legacy["id"])
+                )
+            elif not is_encrypted(raw):
+                # Development compatibility: fingerprint legacy plaintext without changing it.
+                db.execute(
+                    "UPDATE payment_methods SET token_reference_hash=? WHERE id=?",
+                    (token_fingerprint(raw), legacy["id"])
+                )
         db.execute("""CREATE TABLE IF NOT EXISTS webhook_receipts (
             event_id TEXT PRIMARY KEY,
             event_type TEXT NOT NULL,
@@ -111,14 +136,21 @@ class ExplainInput(BaseModel):
 
 @router.post("/payment-methods", status_code=201)
 def add_payment_method(data: PaymentMethodInput, user=Depends(_user())):
-    """Store a synthetic provider token reference only; never accept PAN/CVV."""
+    """Persist a synthetic provider token encrypted when configured; never accept PAN/CVV."""
+    from app.crypto_storage import encrypt_value, token_fingerprint
+    encryption_configured = bool(os.getenv("PAYSHIELD_DATA_ENCRYPTION_KEY"))
+    if os.getenv("PAYSHIELD_ENV", "development").lower() == "production" and not encryption_configured:
+        raise HTTPException(status_code=503, detail="Configure PAYSHIELD_DATA_ENCRYPTION_KEY before storing payment tokens.")
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    fingerprint = token_fingerprint(data.token_reference)
+    stored_reference = encrypt_value(data.token_reference) if encryption_configured else data.token_reference
     with _db() as db:
         try:
             cur = db.execute(
-                """INSERT INTO payment_methods(owner_id,label,brand,last4,token_reference,created_at)
-                   VALUES(?,?,?,?,?,?)""",
-                (user["id"], data.label.strip(), data.brand, data.last4, data.token_reference, now)
+                """INSERT INTO payment_methods(owner_id,label,brand,last4,token_reference,
+                   token_reference_hash,created_at) VALUES(?,?,?,?,?,?,?)""",
+                (user["id"], data.label.strip(), data.brand, data.last4,
+                 stored_reference, fingerprint, now)
             )
         except Exception as exc:
             if "UNIQUE" in str(exc).upper():
@@ -127,7 +159,8 @@ def add_payment_method(data: PaymentMethodInput, user=Depends(_user())):
         method_id = cur.lastrowid
     _main().record_security_event("payment_method_added", "info", "Synthetic tokenized payment method added.")
     return {"id": method_id, "label": data.label.strip(), "brand": data.brand,
-            "last4": data.last4, "tokenized": True, "status": "synthetic"}
+            "last4": data.last4, "tokenized": True,
+            "storage_encrypted": encryption_configured, "status": "synthetic"}
 
 
 @router.get("/payment-methods")

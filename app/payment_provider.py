@@ -74,16 +74,22 @@ class PayPalClient:
         return value
 
     @staticmethod
-    def _idempotency_headers(token: str, request_id: str) -> dict:
+    def _validate_request_id(request_id: str) -> str:
         import re
         if not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{8,100}", request_id):
             raise ValueError("A valid idempotency request_id is required.")
+        return request_id
+
+    @classmethod
+    def _idempotency_headers(cls, token: str, request_id: str) -> dict:
+        cls._validate_request_id(request_id)
         return {"Authorization": "Bearer " + token, "PayPal-Request-Id": request_id,
                 "Content-Type": "application/json"}
 
     def capture_order(self, order_id: str, request_id: str):
         """Capture an approved PayPal order; caller must persist the request ID."""
         safe_id = self._safe_resource_id(order_id, "order_id")
+        self._validate_request_id(request_id)
         token = self.access_token()
         response = requests.post(
             self.base + "/v2/checkout/orders/" + safe_id + "/capture",
@@ -97,6 +103,7 @@ class PayPalClient:
                        currency: str = None):
         """Issue a full or partial refund with a caller-supplied idempotency key."""
         safe_id = self._safe_resource_id(capture_id, "capture_id")
+        self._validate_request_id(request_id)
         payload = {}
         if amount is not None or currency is not None:
             if amount is None or currency is None:

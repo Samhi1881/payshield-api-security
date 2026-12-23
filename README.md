@@ -32,7 +32,7 @@ The browser dashboard and API clients communicate with a FastAPI application. Au
 | Authentication | scrypt, HS256 JWT | Password hashing and standards-compliant expiring JWT access tokens |
 | Authorization | FastAPI dependency + SQL owner predicates | Require identity and prevent cross-user transaction access |
 | Persistence | SQLite | Users, transactions, security events, revoked token IDs |
-| Rate limiting | In-process rolling window | Limit login attempts; returns HTTP 429 and Retry-After |
+| Rate limiting | Redis sliding-window adapter with process-local fallback | Shared enforcement when `PAYSHIELD_REDIS_URL` is configured; fail-closed by default on Redis errors |
 | Security operations | Passive scanner, authorization audit, reversible lab | Inspect local API controls and demonstrate a safe configuration issue |
 | Monitoring | Dashboard, event queries, analytics, CSV export | Review security activity and heuristic alerts |
 | AI security exercises | Deterministic synthetic scenarios | Demonstrate AI threat-control concepts without calling a live LLM |
@@ -252,7 +252,7 @@ The scanner targets `http://127.0.0.1:8000` by default. It is passive and does n
 | Passwords | scrypt password hashing | Add account recovery/MFA and operational credential controls |
 | Tokens | HS256 JWT with issuer/audience/expiry/JTI and revocation | Define key rotation, refresh-token strategy, and stronger session management |
 | Authorization | Owner-scoped transaction SQL | Extend authorization tests whenever new object endpoints are added |
-| Login throttling | In-process rolling window | Resets on restart and is not shared across workers; use gateway/shared storage in multi-instance deployments |
+| Login throttling | Redis-backed sliding window when configured; otherwise process-local fallback | Local fallback resets on restart; configure private Redis for shared multi-instance enforcement |
 | Database | Local SQLite | Use managed database, access controls, backups, and encryption-at-rest controls for deployment |
 | Transport | HSTS only on HTTPS requests | App is not itself a TLS terminator; deploy behind trusted HTTPS infrastructure |
 | Monitoring | Local event metadata and heuristic alert | Not tamper-evident or centralized; production needs protected logs, retention, alert routing |
@@ -312,12 +312,13 @@ The earlier baseline pipeline passed. The expanded pipeline containing the new t
 - [ ] Complete and attach localhost Burp Suite / Wireshark / Nmap exercise evidence
 - [x] Add an OWASP ZAP baseline scan to GitHub Actions (review uploaded report artifacts; scan result pending first run)
 - [ ] Build a TLS-enabled deployment and document secret/database protection
-- [ ] Add a shared rate-limiting backend and managed database for multi-instance deployment
+- [x] Add a Redis-backed shared rate-limiting adapter (requires `PAYSHIELD_REDIS_URL` deployment configuration)
+- [ ] Migrate all API persistence to PostgreSQL and validate a complete data migration
 - [x] Add optional real LLM vulnerability explanations with basic input sanitization and explicit safety boundaries
 - [x] Add mocked provider-contract and prompt-injection regression tests (does not replace live model red-team evaluation)
-- [ ] Add PostgreSQL deployment profile and migration strategy
-- [ ] Replace the vanilla dashboard with React if a React-specific deliverable is required
-- [ ] Add database encryption at rest or move to an encrypted managed database
+- [x] Add a staged PostgreSQL engine/schema bootstrap (API route migration and data migration remain pending)
+- [x] Add a React dashboard starter (not yet a replacement for the existing dashboard)
+- [x] Add Fernet field-encryption helper (not wired into persistence; full database-at-rest encryption remains pending)
 
 ## Responsible use
 

@@ -41,7 +41,7 @@ def finding(check_id, severity, title, evidence, remediation, category):
 def server_banner_discloses_version(server_header):
     """Return True only when the banner reveals a numeric software version."""
     import re
-    return bool(server_header and re.search(r"\\b\\d+\\.\\d+(?:\\.\\d+)?\\b", server_header))
+    return bool(server_header and re.search(r"\b\d+\.\d+(?:\.\d+)?\b", server_header))
 
 
 def scan(base_url=BASE_URL):

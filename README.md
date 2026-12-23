@@ -15,7 +15,9 @@ An educational, local-first payment API security lab. It combines a deliberately
 - A structured finding catalogue with severity, impact, evidence, and remediation guidance.
 - A dark local security dashboard with passive scanning, authorization auditing, and a persistent security event timeline. Event descriptions intentionally exclude credentials and raw payment data.
 - Security monitoring with 10-second auto-refresh, severity/type filters, 24-hour event analytics, a repeated-failed-login heuristic, and CSV audit export.
-- Reversible local misconfiguration lab: temporarily omit `X-Frame-Options` from `/health`, detect it with the passive scanner, then restore the secure header. Lab controls are loopback-only and disabled by default.
+- Reversible local misconfiguration lab: temporarily omit `X-Frame-Options` from `/health`, detect it with the passive scanner, then restore the secure header. Dashboard controls are loopback-only and the simulation is disabled by default.
+- Deterministic AI security scenario lab covering prompt injection, synthetic secret leakage, role escalation, tool-use confirmation, output handling and cross-user isolation. It does not call a live LLM.
+- Written STRIDE/CIA threat model, OWASP API Security Top 10 mapping, and security engineering playbook covering TLS, encryption, Linux/OS, networking, authorized tool exercises and cloud-security design.
 
 ## Quick start
 
@@ -59,6 +61,9 @@ The scanner targets only `http://127.0.0.1:8000` by default. It does not attempt
 | GET | `/security/events/export` | Download recent event metadata as CSV (loopback only) |
 | POST | `/security/scan` | Run passive local security checks (loopback only) |
 | POST | `/security/authorization-audit` | Run synthetic authorization checks (loopback only) |
+| POST | `/security/lab/simulate-misconfiguration` | Enable the reversible training scenario (loopback only) |
+| POST | `/security/lab/restore` | Restore the normal security header behavior (loopback only) |
+| POST | `/security/lab/ai-security-checks` | Run deterministic synthetic AI-security scenarios (loopback only) |
 | POST | `/auth/register` | Create a demo user |
 | POST | `/auth/login` | Obtain a bearer token |
 | POST | `/transactions` | Create a simulated transaction |
@@ -85,9 +90,11 @@ The scanner targets only `http://127.0.0.1:8000` by default. It does not attempt
 - [x] Live monitoring, event filters, analytics, repeated-login alert heuristic, and CSV export
 - [x] Finding catalogue and remediation guidance
 - [x] Add OWASP-oriented regression coverage matrix (focused subset; gaps documented)
-- [ ] Add threat-model diagram and STRIDE walkthrough
+- [x] Add STRIDE/CIA threat model and OWASP API Security Top 10 coverage mapping
+- [x] Add AI security scenario lab for prompt injection, data leakage, tool safety and cross-user isolation (deterministic simulation; no live LLM)
+- [x] Add security engineering playbook for TLS, networking, OS, Burp Suite, Wireshark, Nmap and cloud design exercises
 - [ ] Add optional OWASP ZAP baseline integration
-- [ ] Add AI-generated explanations with prompt-injection and data-leakage safeguards
+- [ ] Integrate and evaluate a real LLM with a separately reviewed prompt-injection and data-leakage test harness
 
 ## Responsible use
 

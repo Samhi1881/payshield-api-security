@@ -104,3 +104,31 @@ def test_report_sanitizer_redacts_secrets_and_card_like_values():
     assert "synthetic-test-value" not in cleaned
     assert "4111111111111111" not in cleaned
     assert "[REDACTED]" in cleaned
+
+def test_webhook_rejects_stale_provider_sequence(monkeypatch):
+    secret = "test-webhook-secret-that-is-long-enough-123"
+    monkeypatch.setenv("PAYSHIELD_WEBHOOK_SECRET", secret)
+    user_headers = auth("webhook-ordering@example.test")
+    transaction = client.post("/transactions", headers=user_headers, json={
+        "amount": 75, "currency": "INR", "reference": "WEBHOOK-ORDER-02"
+    }).json()
+
+    def send_event(event_id, event_type, sequence):
+        payload = {"event_id": event_id, "type": event_type,
+                   "transaction_id": transaction["id"], "sequence": sequence}
+        body = json.dumps(payload, separators=(",", ":")).encode()
+        timestamp = str(int(time.time()))
+        signature = webhook_signature(secret, timestamp, body)
+        return client.post("/webhooks/payment", content=body, headers={
+            "X-PayShield-Timestamp": timestamp,
+            "X-PayShield-Signature": signature
+        })
+
+    newer = send_event("evt_ordering_newer_01", "payment.succeeded", 2)
+    stale = send_event("evt_ordering_older_01", "payment.failed", 1)
+
+    assert newer.status_code == 200
+    assert stale.status_code == 409
+    current = client.get("/transactions/" + str(transaction["id"]), headers=user_headers)
+    assert current.status_code == 200
+    assert current.json()["status"] == "succeeded"

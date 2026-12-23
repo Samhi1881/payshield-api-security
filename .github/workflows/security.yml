@@ -34,3 +34,45 @@ jobs:
       - name: Audit installed dependencies
         if: always()
         run: pip-audit
+
+  zap-baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install application dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Start local PayShield API
+        run: |
+          uvicorn app.main:app --host 0.0.0.0 --port 8000 > /tmp/payshield.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail http://127.0.0.1:8000/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/payshield.log
+          exit 1
+      - name: Run OWASP ZAP baseline scan against localhost
+        run: |
+          docker run --network host --user root \
+            -v "$PWD:/zap/wrk/:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://127.0.0.1:8000 \
+            -J zap-report.json -r zap-report.html -I
+      - name: Upload ZAP baseline report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: payshield-zap-baseline-report
+          path: |
+            zap-report.json
+            zap-report.html
+          if-no-files-found: warn
+          retention-days: 14

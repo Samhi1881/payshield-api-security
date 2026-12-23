@@ -13,6 +13,7 @@ An educational, local-first payment API security lab. It combines a deliberately
 - Pytest security regression tests, including OWASP-oriented authentication, BOLA, and input-boundary cases.
 - A local scanner for checking the API's security headers and unauthenticated access.
 - A structured finding catalogue with severity, impact, evidence, and remediation guidance.
+- A dark local security dashboard with passive scanning, authorization auditing, and a persistent security event timeline. Event descriptions intentionally exclude credentials and raw payment data.
 
 ## Quick start
 
@@ -24,7 +25,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-Open http://127.0.0.1:8000/docs for the local API documentation.
+Open http://127.0.0.1:8000/dashboard for the Security Command Center, or http://127.0.0.1:8000/docs for the local API documentation.
 
 In another terminal:
 
@@ -48,6 +49,10 @@ The scanner targets only `http://127.0.0.1:8000` by default. It does not attempt
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | `/health` | Health check |
+| GET | `/dashboard` | Local security dashboard |
+| GET | `/security/events` | Recent event metadata (loopback only) |
+| POST | `/security/scan` | Run passive local security checks (loopback only) |
+| POST | `/security/authorization-audit` | Run synthetic authorization checks (loopback only) |
 | POST | `/auth/register` | Create a demo user |
 | POST | `/auth/login` | Obtain a bearer token |
 | POST | `/transactions` | Create a simulated transaction |
@@ -70,6 +75,7 @@ The scanner targets only `http://127.0.0.1:8000` by default. It does not attempt
 - [x] Login brute-force throttling with HTTP 429 and Retry-After
 - [x] Security regression tests
 - [x] Local passive security scanner
+- [x] Persistent security event history for authentication and security operations
 - [x] Finding catalogue and remediation guidance
 - [x] Add OWASP-oriented regression coverage matrix (focused subset; gaps documented)
 - [ ] Add threat-model diagram and STRIDE walkthrough

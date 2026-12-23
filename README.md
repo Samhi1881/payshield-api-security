@@ -17,11 +17,13 @@ PayShield is an educational payment-API security project. It combines a small si
 
 > **Safety boundary:** PayShield uses synthetic users and transaction references only. It does not process cards, bank credentials, real funds, or customer data. Run security exercises only against localhost or systems you own or are explicitly authorized to test.
 
-## Architecture
+## End-to-end architecture
 
-![PayShield system architecture](docs/images/payshield-architecture.png)
+The diagram below is the **PayShield end-to-end architecture**. It maps the client and dashboard layer, FastAPI application services, security engine, runtime data stores, optional integrations, and CI/CD validation flow.
 
-The browser dashboard and API clients communicate with a FastAPI application. Authentication helpers verify HS256 JWT access tokens; authorization is enforced in the API and in owner-scoped database queries. SQLite stores demo identities, simulated transactions, security-event metadata, and revoked token IDs. Local-only security operations feed the monitoring dashboard. Automated tests and static/dependency checks run in GitHub Actions.
+![PayShield end-to-end architecture diagram](docs/images/payshield-architecture.svg)
+
+**Diagram legend:** solid borders represent implemented runtime components; dashed borders represent optional or prepared integrations that are not fully wired into the running API. The current API persistence layer is SQLite. PostgreSQL is staged but has not replaced SQLite route persistence; the PayPal adapter is not yet connected to payment routes. Redis and live OpenAI explanation require configuration.
 
 ### Main components
 
@@ -32,7 +34,7 @@ The browser dashboard and API clients communicate with a FastAPI application. Au
 | Authentication | scrypt, HS256 JWT | Password hashing and standards-compliant expiring JWT access tokens |
 | Authorization | FastAPI dependency + SQL owner predicates | Require identity and prevent cross-user transaction access |
 | Persistence | SQLite | Users, transactions, security events, revoked token IDs |
-| Rate limiting | In-process rolling window | Limit login attempts; returns HTTP 429 and Retry-After |
+| Rate limiting | Redis sliding-window adapter with process-local fallback | Shared enforcement when `PAYSHIELD_REDIS_URL` is configured; fail-closed by default on Redis errors |
 | Security operations | Passive scanner, authorization audit, reversible lab | Inspect local API controls and demonstrate a safe configuration issue |
 | Monitoring | Dashboard, event queries, analytics, CSV export | Review security activity and heuristic alerts |
 | AI security exercises | Deterministic synthetic scenarios | Demonstrate AI threat-control concepts without calling a live LLM |
@@ -162,6 +164,10 @@ payshield-api-security/
 └── README.md
 ```
 
+## Optional local PostgreSQL and Redis
+
+Docker Compose definitions are included for local infrastructure. Start them with `docker compose --profile infrastructure up -d`. See [local infrastructure setup](docs/local-infrastructure.md) and copy `.env.example` to `.env` after replacing all development placeholders. PostgreSQL is currently a staged backend and does not replace the SQLite API persistence layer; Redis is used by login throttling when configured.
+
 ## Quick start
 
 ### Requirements
@@ -252,7 +258,7 @@ The scanner targets `http://127.0.0.1:8000` by default. It is passive and does n
 | Passwords | scrypt password hashing | Add account recovery/MFA and operational credential controls |
 | Tokens | HS256 JWT with issuer/audience/expiry/JTI and revocation | Define key rotation, refresh-token strategy, and stronger session management |
 | Authorization | Owner-scoped transaction SQL | Extend authorization tests whenever new object endpoints are added |
-| Login throttling | In-process rolling window | Resets on restart and is not shared across workers; use gateway/shared storage in multi-instance deployments |
+| Login throttling | Redis-backed sliding window when configured; otherwise process-local fallback | Local fallback resets on restart; configure private Redis for shared multi-instance enforcement |
 | Database | Local SQLite | Use managed database, access controls, backups, and encryption-at-rest controls for deployment |
 | Transport | HSTS only on HTTPS requests | App is not itself a TLS terminator; deploy behind trusted HTTPS infrastructure |
 | Monitoring | Local event metadata and heuristic alert | Not tamper-evident or centralized; production needs protected logs, retention, alert routing |
@@ -274,6 +280,7 @@ For production configuration, set `PAYSHIELD_ENV=production` and supply `PAYSHIE
 - [Vulnerability register and retesting](docs/vulnerability-management.md)
 - [AI-assisted vulnerability explanation](docs/ai-security-assistant.md)
 - [Cryptographic posture and JWT](docs/cryptographic-posture.md)
+- [Local PostgreSQL and Redis setup](docs/local-infrastructure.md)
 - [AI security lab](docs/ai-security-lab.md)
 - [Security engineering playbook](docs/security-engineering-playbook.md)
 - [Security assessment report template](docs/security-assessment-report-template.md)
@@ -312,12 +319,13 @@ The earlier baseline pipeline passed. The expanded pipeline containing the new t
 - [ ] Complete and attach localhost Burp Suite / Wireshark / Nmap exercise evidence
 - [x] Add an OWASP ZAP baseline scan to GitHub Actions (review uploaded report artifacts; scan result pending first run)
 - [ ] Build a TLS-enabled deployment and document secret/database protection
-- [ ] Add a shared rate-limiting backend and managed database for multi-instance deployment
+- [x] Add a Redis-backed shared rate-limiting adapter (requires `PAYSHIELD_REDIS_URL` deployment configuration)
+- [ ] Migrate all API persistence to PostgreSQL and validate a complete data migration
 - [x] Add optional real LLM vulnerability explanations with basic input sanitization and explicit safety boundaries
 - [x] Add mocked provider-contract and prompt-injection regression tests (does not replace live model red-team evaluation)
-- [ ] Add PostgreSQL deployment profile and migration strategy
-- [ ] Replace the vanilla dashboard with React if a React-specific deliverable is required
-- [ ] Add database encryption at rest or move to an encrypted managed database
+- [x] Add a staged PostgreSQL engine/schema bootstrap and a limited core-table copy utility (API route migration and remaining tables still pending)
+- [x] Add a React dashboard starter (not yet a replacement for the existing dashboard)
+- [x] Add Fernet field encryption for synthetic payment-token references when configured (SQLite file and backups still need separate at-rest protection)
 
 ## Responsible use
 

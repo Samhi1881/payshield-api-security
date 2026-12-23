@@ -1,5 +1,6 @@
 """Additional PayShield payment, webhook, findings and AI-assistant routes."""
 import hashlib
+import sqlite3
 import hmac
 import json
 import os
@@ -9,6 +10,7 @@ import requests
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from app.webhook_ordering import apply_status_transition
 from pydantic import BaseModel, ConfigDict, Field
 
 router = APIRouter()
@@ -38,17 +40,48 @@ def _init_tables():
         db.execute("""CREATE TABLE IF NOT EXISTS transaction_status (
             transaction_id INTEGER PRIMARY KEY REFERENCES transactions(id),
             status TEXT NOT NULL,
-            updated_at TEXT NOT NULL
+            updated_at TEXT NOT NULL,
+            provider_sequence INTEGER NOT NULL DEFAULT 0
         )""")
+        try:
+            db.execute("ALTER TABLE transaction_status ADD COLUMN provider_sequence INTEGER NOT NULL DEFAULT 0")
+        except sqlite3.OperationalError as exc:
+            if "duplicate column" not in str(exc).lower():
+                raise
         db.execute("""CREATE TABLE IF NOT EXISTS payment_methods (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             owner_id INTEGER NOT NULL REFERENCES users(id),
             label TEXT NOT NULL,
             brand TEXT NOT NULL,
             last4 TEXT NOT NULL,
-            token_reference TEXT NOT NULL UNIQUE,
+            token_reference TEXT NOT NULL,
+            token_reference_hash TEXT UNIQUE,
             created_at TEXT NOT NULL
         )""")
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(payment_methods)").fetchall()}
+        if "token_reference_hash" not in columns:
+            db.execute("ALTER TABLE payment_methods ADD COLUMN token_reference_hash TEXT")
+        # Backfill fingerprints for legacy plaintext rows when encryption is configured.
+        from app.crypto_storage import token_fingerprint, is_encrypted, encrypt_value
+        encryption_configured = bool(os.getenv("PAYSHIELD_DATA_ENCRYPTION_KEY"))
+        legacy_rows = db.execute(
+            "SELECT id, token_reference FROM payment_methods WHERE token_reference_hash IS NULL"
+        ).fetchall()
+        for legacy in legacy_rows:
+            raw = legacy["token_reference"]
+            if encryption_configured and not is_encrypted(raw):
+                fingerprint = token_fingerprint(raw)
+                encrypted = encrypt_value(raw)
+                db.execute(
+                    "UPDATE payment_methods SET token_reference=?, token_reference_hash=? WHERE id=?",
+                    (encrypted, fingerprint, legacy["id"])
+                )
+            elif not is_encrypted(raw):
+                # Development compatibility: fingerprint legacy plaintext without changing it.
+                db.execute(
+                    "UPDATE payment_methods SET token_reference_hash=? WHERE id=?",
+                    (token_fingerprint(raw), legacy["id"])
+                )
         db.execute("""CREATE TABLE IF NOT EXISTS webhook_receipts (
             event_id TEXT PRIMARY KEY,
             event_type TEXT NOT NULL,
@@ -103,14 +136,21 @@ class ExplainInput(BaseModel):
 
 @router.post("/payment-methods", status_code=201)
 def add_payment_method(data: PaymentMethodInput, user=Depends(_user())):
-    """Store a synthetic provider token reference only; never accept PAN/CVV."""
+    """Persist a synthetic provider token encrypted when configured; never accept PAN/CVV."""
+    from app.crypto_storage import encrypt_value, token_fingerprint
+    encryption_configured = bool(os.getenv("PAYSHIELD_DATA_ENCRYPTION_KEY"))
+    if os.getenv("PAYSHIELD_ENV", "development").lower() == "production" and not encryption_configured:
+        raise HTTPException(status_code=503, detail="Configure PAYSHIELD_DATA_ENCRYPTION_KEY before storing payment tokens.")
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    fingerprint = token_fingerprint(data.token_reference)
+    stored_reference = encrypt_value(data.token_reference) if encryption_configured else data.token_reference
     with _db() as db:
         try:
             cur = db.execute(
-                """INSERT INTO payment_methods(owner_id,label,brand,last4,token_reference,created_at)
-                   VALUES(?,?,?,?,?,?)""",
-                (user["id"], data.label.strip(), data.brand, data.last4, data.token_reference, now)
+                """INSERT INTO payment_methods(owner_id,label,brand,last4,token_reference,
+                   token_reference_hash,created_at) VALUES(?,?,?,?,?,?,?)""",
+                (user["id"], data.label.strip(), data.brand, data.last4,
+                 stored_reference, fingerprint, now)
             )
         except Exception as exc:
             if "UNIQUE" in str(exc).upper():
@@ -119,7 +159,8 @@ def add_payment_method(data: PaymentMethodInput, user=Depends(_user())):
         method_id = cur.lastrowid
     _main().record_security_event("payment_method_added", "info", "Synthetic tokenized payment method added.")
     return {"id": method_id, "label": data.label.strip(), "brand": data.brand,
-            "last4": data.last4, "tokenized": True, "status": "synthetic"}
+            "last4": data.last4, "tokenized": True,
+            "storage_encrypted": encryption_configured, "status": "synthetic"}
 
 
 @router.get("/payment-methods")
@@ -171,6 +212,9 @@ async def payment_webhook(request: Request):
     event_id = payload.get("event_id")
     event_type = payload.get("type")
     transaction_id = payload.get("transaction_id")
+    provider_sequence = payload.get("sequence")
+    if not isinstance(provider_sequence, int) or isinstance(provider_sequence, bool) or provider_sequence < 1:
+        raise HTTPException(status_code=422, detail="A positive provider sequence is required.")
     if not isinstance(event_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{8,100}", event_id):
         raise HTTPException(status_code=422, detail="A valid event_id is required.")
     if event_type not in ("payment.succeeded", "payment.failed"):
@@ -191,7 +235,7 @@ async def payment_webhook(request: Request):
                 raise HTTPException(status_code=409, detail="Webhook event has already been processed.")
             raise
         final_status = "succeeded" if event_type == "payment.succeeded" else "failed"
-        db.execute("INSERT INTO transaction_status(transaction_id,status,updated_at) VALUES(?,?,?) ON CONFLICT(transaction_id) DO UPDATE SET status=excluded.status, updated_at=excluded.updated_at", (transaction_id, final_status, now))
+        apply_status_transition(db, transaction_id, final_status, provider_sequence, now)
     _main().record_security_event("payment_webhook_verified", "info", "A signed synthetic payment webhook was accepted.")
     return {"accepted": True, "event_id": event_id, "transaction_id": transaction_id,
             "type": event_type, "transaction_status": final_status, "payload_sha256": digest}
@@ -338,8 +382,12 @@ def crypto_audit(request: Request):
         {"control": "transport_tls", "status": "PASS" if request.url.scheme == "https" else "REVIEW",
          "detail": "Request reached the app over HTTPS." if request.url.scheme == "https" else "This request used HTTP; configure TLS at a trusted reverse proxy.",
          "remediation": "Deploy behind HTTPS and configure trusted proxy handling."},
+        {"control": "payment_token_field_encryption",
+         "status": "PASS" if os.getenv("PAYSHIELD_DATA_ENCRYPTION_KEY") else "REVIEW",
+         "detail": "Synthetic payment token references are Fernet-encrypted at rest when the field key is configured." if os.getenv("PAYSHIELD_DATA_ENCRYPTION_KEY") else "Payment token references use plaintext development storage because PAYSHIELD_DATA_ENCRYPTION_KEY is absent.",
+         "remediation": "Configure and back up PAYSHIELD_DATA_ENCRYPTION_KEY in a secret manager; rotate keys with an explicit re-encryption migration."},
         {"control": "database_encryption_at_rest", "status": "NOT_IMPLEMENTED",
-         "detail": "SQLite database encryption at rest is not implemented by this local demo.",
+         "detail": "The SQLite database file and backups are not encrypted at rest by the application.",
          "remediation": "Use encrypted storage or a managed database with documented encryption-at-rest controls."}
     ]
     _main().record_security_event("crypto_audit", "warning" if any(x["status"] != "PASS" for x in checks) else "info",

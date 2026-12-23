@@ -56,7 +56,7 @@ def test_webhook_signature_replay_protection(monkeypatch):
         "amount": 50, "currency": "INR", "reference": "WEBHOOK-ORDER-01"
     }).json()
     payload = {"event_id": "evt_test_replay_0001", "type": "payment.succeeded",
-               "transaction_id": transaction["id"]}
+               "transaction_id": transaction["id"], "sequence": 1}
     body = json.dumps(payload, separators=(",", ":")).encode()
     timestamp = str(int(time.time()))
     signature = webhook_signature(secret, timestamp, body)
@@ -104,3 +104,65 @@ def test_report_sanitizer_redacts_secrets_and_card_like_values():
     assert "synthetic-test-value" not in cleaned
     assert "4111111111111111" not in cleaned
     assert "[REDACTED]" in cleaned
+
+def test_webhook_rejects_stale_provider_sequence(monkeypatch):
+    secret = "test-webhook-secret-that-is-long-enough-123"
+    monkeypatch.setenv("PAYSHIELD_WEBHOOK_SECRET", secret)
+    user_headers = auth("webhook-ordering@example.test")
+    transaction = client.post("/transactions", headers=user_headers, json={
+        "amount": 75, "currency": "INR", "reference": "WEBHOOK-ORDER-02"
+    }).json()
+
+    def send_event(event_id, event_type, sequence):
+        payload = {"event_id": event_id, "type": event_type,
+                   "transaction_id": transaction["id"], "sequence": sequence}
+        body = json.dumps(payload, separators=(",", ":")).encode()
+        timestamp = str(int(time.time()))
+        signature = webhook_signature(secret, timestamp, body)
+        return client.post("/webhooks/payment", content=body, headers={
+            "X-PayShield-Timestamp": timestamp,
+            "X-PayShield-Signature": signature
+        })
+
+    newer = send_event("evt_ordering_newer_01", "payment.succeeded", 2)
+    stale = send_event("evt_ordering_older_01", "payment.failed", 1)
+
+    assert newer.status_code == 200
+    assert stale.status_code == 409
+    current = client.get("/transactions/" + str(transaction["id"]), headers=user_headers)
+    assert current.status_code == 200
+    assert current.json()["status"] == "succeeded"
+
+
+def test_payment_token_is_encrypted_at_rest_when_key_configured(monkeypatch):
+    from cryptography.fernet import Fernet
+    from app.crypto_storage import decrypt_value
+    from app.main import connect
+
+    monkeypatch.setenv("PAYSHIELD_DATA_ENCRYPTION_KEY", Fernet.generate_key().decode("ascii"))
+    headers = auth("payment-encrypted@example.test")
+    token = "tok_sensitive_synthetic_0002"
+    response = client.post("/payment-methods", headers=headers, json={
+        "label": "Encrypted card", "brand": "visa", "last4": "4242",
+        "token_reference": token
+    })
+    assert response.status_code == 201
+    assert response.json()["storage_encrypted"] is True
+    with connect() as db:
+        row = db.execute(
+            "SELECT token_reference, token_reference_hash FROM payment_methods WHERE id=?",
+            (response.json()["id"],)
+        ).fetchone()
+    assert row["token_reference"] != token
+    assert decrypt_value(row["token_reference"]) == token
+    assert row["token_reference_hash"]
+
+
+def test_duplicate_payment_token_rejected_with_encryption(monkeypatch):
+    from cryptography.fernet import Fernet
+    monkeypatch.setenv("PAYSHIELD_DATA_ENCRYPTION_KEY", Fernet.generate_key().decode("ascii"))
+    headers = auth("payment-duplicate@example.test")
+    payload = {"label": "Card", "brand": "visa", "last4": "4242",
+               "token_reference": "tok_duplicate_synthetic_0003"}
+    assert client.post("/payment-methods", headers=headers, json=payload).status_code == 201
+    assert client.post("/payment-methods", headers=headers, json=payload).status_code == 409

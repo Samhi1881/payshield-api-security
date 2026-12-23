@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from app.security import create_token, hash_password, read_token, verify_password
 from tools.owasp_api_scanner import scan as run_passive_scan
 from tools.authz_audit import run_audit as run_authorization_audit
-from app.rate_limit import check_login_attempt
+from app.distributed_rate_limit import check_distributed_login_attempt
 
 ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = ROOT / "payshield.db"
@@ -261,7 +261,7 @@ def logout(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(b
 @app.post("/auth/login")
 def login(data: LoginRequest, request: Request):
     client_key = request.client.host if request.client else "unknown"
-    allowed, retry_after = check_login_attempt(client_key)
+    allowed, retry_after = check_distributed_login_attempt(client_key)
     if not allowed:
         record_security_event("login_rate_limited", "warning", "A login request was blocked by the rate limiter.")
         raise HTTPException(status_code=429, detail="Too many login attempts. Try again later.",

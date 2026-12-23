@@ -5,6 +5,7 @@ import hmac
 import json
 import os
 import time
+import uuid
 from typing import Any
 
 _SECRET = os.getenv("PAYSHIELD_SECRET", "local-development-secret-change-me").encode()
@@ -28,7 +29,7 @@ def verify_password(password: str, stored: str) -> bool:
 
 
 def create_token(user_id: int) -> str:
-    payload = {"sub": user_id, "exp": int(time.time()) + _TOKEN_TTL}
+    payload = {"sub": user_id, "exp": int(time.time()) + _TOKEN_TTL, "jti": uuid.uuid4().hex}
     body = base64.urlsafe_b64encode(
         json.dumps(payload, separators=(",", ":")).encode()
     ).decode().rstrip("=")
@@ -46,7 +47,7 @@ def read_token(token: str) -> dict[str, Any] | None:
         if not hmac.compare_digest(supplied_sig, expected):
             return None
         payload = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
-        if not isinstance(payload.get("sub"), int) or payload.get("exp", 0) < time.time():
+        if not isinstance(payload.get("sub"), int) or not isinstance(payload.get("jti"), str) or payload.get("exp", 0) < time.time():
             return None
         return payload
     except (ValueError, TypeError, json.JSONDecodeError):

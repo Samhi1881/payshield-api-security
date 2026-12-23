@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
@@ -108,6 +108,11 @@ def current_user(credentials: Annotated[HTTPAuthorizationCredentials | None, Dep
     if user is None:
         raise HTTPException(status_code=401, detail="User not found")
     return dict(user)
+
+
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse(url="/dashboard", status_code=307)
 
 
 @app.get("/dashboard", include_in_schema=False)

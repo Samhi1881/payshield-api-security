@@ -71,7 +71,25 @@ Open the local dashboard at `/dashboard`. It provides:
 
 The scanner and dashboard security-operation endpoints are restricted to loopback clients. The training misconfiguration is disabled by default, in-memory, and limited to the local health response.
 
-### 5. AI Security Testing Lab
+### 5. Payment methods and webhook integrity
+- Store synthetic payment-method token references only; unexpected PAN/CVV-style fields are rejected.
+- Scope payment-method listing and deletion to the authenticated owner.
+- Verify timestamped HMAC-SHA256 payment webhooks with constant-time comparison.
+- Reject stale timestamps and replayed event IDs; update simulated transaction status only after verification.
+- Require `PAYSHIELD_WEBHOOK_SECRET` (32+ characters) from the environment.
+
+### 6. Vulnerability register and retesting
+- Record severity, affected component, evidence, impact, and remediation.
+- Track open, in-progress, and resolved findings.
+- Record human-reviewed retest evidence. The retest endpoint records reviewer evidence; it does not run a scanner.
+
+### 7. Optional AI vulnerability explanation
+- `POST /security/ai/explain` uses the OpenAI Responses API when `OPENAI_API_KEY` is configured.
+- Finding text is treated as untrusted input and basic secret-like patterns are redacted.
+- The feature is optional, loopback-only, bounded by a request timeout, and does not expose tools or payment actions.
+- Without a key, it returns HTTP 503; deterministic AI lab simulations remain separate.
+
+### 8. AI Security Testing Lab
 The dashboard can run six deterministic synthetic scenarios:
 - Prompt-injection handling.
 - Synthetic secret-leakage detection.
@@ -195,6 +213,10 @@ The scanner targets `http://127.0.0.1:8000` by default. It is passive and does n
 | POST | `/auth/register` | Register a synthetic user |
 | POST | `/auth/login` | Authenticate and receive bearer token |
 | POST | `/auth/logout` | Revoke the presented bearer token |
+| POST | `/payment-methods` | Add a synthetic tokenized payment method (authenticated) |
+| GET | `/payment-methods` | List current user's synthetic payment methods (authenticated) |
+| DELETE | `/payment-methods/{method_id}` | Remove an owned synthetic payment method (authenticated) |
+| POST | `/webhooks/payment` | Verify signed synthetic payment webhook and update transaction status |
 | POST | `/transactions` | Create a simulated transaction (authenticated) |
 | GET | `/transactions` | List current user's transactions (authenticated) |
 | GET | `/transactions/{transaction_id}` | Read an owned transaction (authenticated) |
@@ -206,6 +228,10 @@ The scanner targets `http://127.0.0.1:8000` by default. It is passive and does n
 | POST | `/security/lab/simulate-misconfiguration` | Enable reversible training scenario (loopback only) |
 | POST | `/security/lab/restore` | Restore normal header behavior (loopback only) |
 | POST | `/security/lab/ai-security-checks` | Run synthetic AI security scenarios (loopback only) |
+| GET | `/security/findings` | List local vulnerability findings (loopback only) |
+| POST | `/security/findings` | Record a vulnerability finding (loopback only) |
+| POST | `/security/findings/{finding_id}/retest` | Record human-reviewed retest evidence (loopback only) |
+| POST | `/security/ai/explain` | Optional LLM explanation of a sanitized finding (loopback only) |
 
 ## Security design and known limitations
 
@@ -232,6 +258,9 @@ For production configuration, set `PAYSHIELD_ENV=production` and supply `PAYSHIE
 - [Security findings catalogue](docs/security-findings.md)
 - [Authorization audit notes](docs/authorization-audit.md)
 - [Rate-limiting design](docs/rate-limiting.md)
+- [Payment methods and webhook security](docs/payment-and-webhook-security.md)
+- [Vulnerability register and retesting](docs/vulnerability-management.md)
+- [AI-assisted vulnerability explanation](docs/ai-security-assistant.md)
 - [AI security lab](docs/ai-security-lab.md)
 - [Security engineering playbook](docs/security-engineering-playbook.md)
 - [Security assessment report template](docs/security-assessment-report-template.md)
@@ -256,11 +285,15 @@ Latest verified pipeline: [PayShield security checks — run #12](https://github
 - [x] Security event history, analytics, filters, and CSV export
 - [x] Passive local API scanner and synthetic authorization audit
 - [x] Reversible security-header misconfiguration lab
+- [x] Synthetic tokenized payment methods and owner scoping
+- [x] Timestamped HMAC webhook verification, replay protection, and simulated status updates
+- [x] Local vulnerability register and human-reviewed retest evidence
+- [x] Optional OpenAI Responses API vulnerability explanation with untrusted-input handling
 - [x] Deterministic AI security scenario lab
 - [x] STRIDE/CIA, OWASP mapping, findings, and engineering documentation
 - [x] GitHub Actions tests, Bandit, and pip-audit checks
 - [ ] Complete and attach localhost Burp Suite / Wireshark / Nmap exercise evidence
-- [ ] Add an OWASP ZAP baseline report for localhost and triage findings
+- [x] Add an OWASP ZAP baseline scan to GitHub Actions (review uploaded report artifacts; scan result pending first run)
 - [ ] Build a TLS-enabled deployment and document secret/database protection
 - [ ] Add a shared rate-limiting backend and managed database for multi-instance deployment
 - [ ] Integrate a real LLM behind explicit safety boundaries and evaluate it with a reviewed test harness

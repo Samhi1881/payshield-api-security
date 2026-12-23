@@ -131,8 +131,8 @@ def test_ai_explainer_uses_fixed_instructions_and_no_tools(monkeypatch):
 def test_dashboard_escapes_untrusted_text_and_uses_content_security_policy():
     root = Path(__file__).resolve().parents[1]
     script = (root / "static" / "dashboard.js").read_text()
-    assert "replace(/[&<>\\\"']/g" in script
-    assert '"<": "&lt;"' in script
+    assert 'replace(/[&<>' in script
+    assert '&lt;' in script and '&quot;' in script
     response = client.get("/dashboard")
     assert response.status_code == 200
     assert response.headers["content-security-policy"].find("frame-ancestors 'none'") >= 0

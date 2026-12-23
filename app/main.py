@@ -24,6 +24,9 @@ app = FastAPI(title="PayShield Payment API", version="0.2.0",
 bearer = HTTPBearer(auto_error=False)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
+# Reversible training-only misconfiguration; disabled by default.
+LAB_MISCONFIGURATION_ACTIVE = False
+
 
 def connect():
     db = sqlite3.connect(DB_PATH)
@@ -70,7 +73,8 @@ def record_security_event(event_type: str, severity: str, description: str):
 async def security_headers(request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "DENY"
+    if not (LAB_MISCONFIGURATION_ACTIVE and request.url.path == "/health"):
+        response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Cache-Control"] = "no-store"
     if request.url.path == "/dashboard" or request.url.path.startswith("/static/"):
@@ -140,6 +144,36 @@ def security_scan(request: Request):
         return report
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Security scan unavailable: {exc}") from exc
+
+
+@app.post("/security/lab/simulate-misconfiguration", include_in_schema=False)
+def enable_lab_misconfiguration(request: Request):
+    """Intentionally omit one header on /health for a local scanner demonstration."""
+    require_loopback(request)
+    global LAB_MISCONFIGURATION_ACTIVE
+    LAB_MISCONFIGURATION_ACTIVE = True
+    record_security_event(
+        "lab_misconfiguration_enabled", "warning",
+        "Training simulation enabled: X-Frame-Options omitted from the local health response."
+    )
+    return {
+        "active": True,
+        "simulated_issue": "X-Frame-Options is omitted from GET /health.",
+        "safety": "Loopback-only, in-memory, and limited to the health response."
+    }
+
+
+@app.post("/security/lab/restore", include_in_schema=False)
+def disable_lab_misconfiguration(request: Request):
+    """Restore the normal security header behavior."""
+    require_loopback(request)
+    global LAB_MISCONFIGURATION_ACTIVE
+    LAB_MISCONFIGURATION_ACTIVE = False
+    record_security_event(
+        "lab_misconfiguration_restored", "info",
+        "Training simulation disabled: normal X-Frame-Options behavior restored."
+    )
+    return {"active": False, "restored": "X-Frame-Options: DENY on /health"}
 
 
 @app.post("/security/authorization-audit", include_in_schema=False)

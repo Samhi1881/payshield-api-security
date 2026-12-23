@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.security import create_token, hash_password, read_token, verify_password
 from tools.owasp_api_scanner import scan as run_passive_scan
+from tools.authz_audit import run_audit as run_authorization_audit
 
 ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = ROOT / "payshield.db"
@@ -110,6 +111,17 @@ def security_scan(request: Request):
         return run_passive_scan("http://127.0.0.1:8000")
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Security scan unavailable: {exc}") from exc
+
+
+@app.post("/security/authorization-audit", include_in_schema=False)
+def authorization_audit(request: Request):
+    """Run synthetic authenticated authorization checks from a loopback client only."""
+    if request.client is None or request.client.host not in ("127.0.0.1", "::1", "localhost"):
+        raise HTTPException(status_code=403, detail="Authorization audits are restricted to loopback clients.")
+    try:
+        return run_authorization_audit("http://127.0.0.1:8000")
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Authorization audit unavailable: {exc}") from exc
 
 
 @app.post("/auth/register", status_code=201)

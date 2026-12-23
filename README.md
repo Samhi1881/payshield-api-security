@@ -7,7 +7,7 @@ An educational, local-first payment API security lab. It combines a deliberately
 ## What is included
 
 - FastAPI payment API with registration, login, transaction creation, and owner-scoped transaction history.
-- Password hashing with scrypt and signed, expiring bearer tokens.
+- Password hashing with scrypt, signed expiring bearer tokens, and a process-local login rate limit (5 attempts per IP per 60 seconds).
 - Server-side ownership checks to prevent broken object-level authorization (BOLA/IDOR).
 - Input validation, amount limits, and security response headers.
 - Pytest security regression tests, including OWASP-oriented authentication, BOLA, and input-boundary cases.
@@ -67,6 +67,7 @@ The scanner targets only `http://127.0.0.1:8000` by default. It does not attempt
 
 - [x] Secure-by-default simulated payment API
 - [x] Authentication and transaction ownership checks
+- [x] Login brute-force throttling with HTTP 429 and Retry-After
 - [x] Security regression tests
 - [x] Local passive security scanner
 - [x] Finding catalogue and remediation guidance

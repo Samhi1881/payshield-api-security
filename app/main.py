@@ -1,5 +1,6 @@
 """PayShield simulated payment API. Local educational use only."""
 import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
@@ -42,9 +43,25 @@ def init_db():
             currency TEXT NOT NULL,
             reference TEXT NOT NULL
         )""")
+        db.execute("""CREATE TABLE IF NOT EXISTS security_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            created_at TEXT NOT NULL,
+            event_type TEXT NOT NULL,
+            severity TEXT NOT NULL,
+            description TEXT NOT NULL
+        )""")
 
 
 init_db()
+
+
+def record_security_event(event_type: str, severity: str, description: str):
+    """Persist a concise security event without credentials or payment secrets."""
+    with connect() as db:
+        db.execute(
+            "INSERT INTO security_events(created_at, event_type, severity, description) VALUES (?, ?, ?, ?)",
+            (datetime.now(timezone.utc).isoformat(timespec="seconds"), event_type, severity, description[:240])
+        )
 
 
 @app.middleware("http")
@@ -109,7 +126,11 @@ def security_scan(request: Request):
     if request.client is None or request.client.host not in ("127.0.0.1", "::1", "localhost"):
         raise HTTPException(status_code=403, detail="Dashboard scans are restricted to loopback clients.")
     try:
-        return run_passive_scan("http://127.0.0.1:8000")
+        report = run_passive_scan("http://127.0.0.1:8000")
+        finding_count = len(report.get("findings", []))
+        record_security_event("security_scan", "warning" if finding_count else "info",
+                              f"Passive scan completed: {report.get('checks_run', 0)} checks, {finding_count} findings.")
+        return report
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Security scan unavailable: {exc}") from exc
 
@@ -120,7 +141,10 @@ def authorization_audit(request: Request):
     if request.client is None or request.client.host not in ("127.0.0.1", "::1", "localhost"):
         raise HTTPException(status_code=403, detail="Authorization audits are restricted to loopback clients.")
     try:
-        return run_authorization_audit("http://127.0.0.1:8000")
+        report = run_authorization_audit("http://127.0.0.1:8000")
+        record_security_event("authorization_audit", "warning" if report.get("failed", 0) else "info",
+                              f"Authorization audit completed: {report.get('passed', 0)} passed, {report.get('failed', 0)} failed.")
+        return report
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Authorization audit unavailable: {exc}") from exc
 
@@ -137,6 +161,7 @@ def register(data: RegisterRequest):
             user_id = cur.lastrowid
         except sqlite3.IntegrityError:
             raise HTTPException(status_code=409, detail="Account already exists")
+    record_security_event("account_registered", "info", "A new synthetic API account was registered.")
     return {"id": user_id, "email": email}
 
 
@@ -145,13 +170,16 @@ def login(data: LoginRequest, request: Request):
     client_key = request.client.host if request.client else "unknown"
     allowed, retry_after = check_login_attempt(client_key)
     if not allowed:
+        record_security_event("login_rate_limited", "warning", "A login request was blocked by the rate limiter.")
         raise HTTPException(status_code=429, detail="Too many login attempts. Try again later.",
                             headers={"Retry-After": str(retry_after)})
     with connect() as db:
         user = db.execute("SELECT id, email, password_hash FROM users WHERE email = ?",
                           (data.email.strip().lower(),)).fetchone()
     if user is None or not verify_password(data.password, user["password_hash"]):
+        record_security_event("login_failed", "warning", "A login attempt failed; credentials were not recorded.")
         raise HTTPException(status_code=401, detail="Invalid email or password")
+    record_security_event("login_succeeded", "info", "A user authenticated successfully.")
     return {"access_token": create_token(user["id"]), "token_type": "bearer", "expires_in": 3600}
 
 
@@ -163,6 +191,7 @@ def create_transaction(data: TransactionRequest, user: Annotated[dict, Depends(c
             (user["id"], data.amount, data.currency, data.reference)
         )
         transaction_id = cur.lastrowid
+    record_security_event("transaction_created", "info", "A simulated transaction was created.")
     return {"id": transaction_id, "amount": data.amount, "currency": data.currency,
             "reference": data.reference, "status": "simulated"}
 
@@ -187,3 +216,18 @@ def get_transaction(transaction_id: int, user: Annotated[dict, Depends(current_u
     if row is None:
         raise HTTPException(status_code=404, detail="Transaction not found")
     return dict(row)
+
+
+
+@app.get("/security/events", include_in_schema=False)
+def security_events(request: Request, limit: int = 50):
+    """Return recent event metadata to the local dashboard only."""
+    if request.client is None or request.client.host not in ("127.0.0.1", "::1", "localhost"):
+        raise HTTPException(status_code=403, detail="Security event history is restricted to loopback clients.")
+    safe_limit = max(1, min(limit, 100))
+    with connect() as db:
+        rows = db.execute(
+            "SELECT id, created_at, event_type, severity, description FROM security_events ORDER BY id DESC LIMIT ?",
+            (safe_limit,)
+        ).fetchall()
+    return {"events": [dict(row) for row in rows], "count": len(rows)}

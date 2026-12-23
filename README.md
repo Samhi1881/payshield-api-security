@@ -21,7 +21,7 @@ PayShield is an educational payment-API security project. It combines a small si
 
 ![PayShield system architecture](docs/images/payshield-architecture.png)
 
-The browser dashboard and API clients communicate with a FastAPI application. Authentication helpers verify signed bearer tokens; authorization is enforced in the API and in owner-scoped database queries. SQLite stores demo identities, simulated transactions, security-event metadata, and revoked token IDs. Local-only security operations feed the monitoring dashboard. Automated tests and static/dependency checks run in GitHub Actions.
+The browser dashboard and API clients communicate with a FastAPI application. Authentication helpers verify HS256 JWT access tokens; authorization is enforced in the API and in owner-scoped database queries. SQLite stores demo identities, simulated transactions, security-event metadata, and revoked token IDs. Local-only security operations feed the monitoring dashboard. Automated tests and static/dependency checks run in GitHub Actions.
 
 ### Main components
 
@@ -29,14 +29,14 @@ The browser dashboard and API clients communicate with a FastAPI application. Au
 |---|---|---|
 | Client layer | Browser dashboard, HTTP/API clients | Interact with the simulated service and local security tools |
 | API layer | FastAPI, Pydantic | Routes, request validation, middleware, response handling |
-| Authentication | scrypt, HMAC-SHA256 | Password hashing and signed, expiring bearer tokens |
+| Authentication | scrypt, HS256 JWT | Password hashing and standards-compliant expiring JWT access tokens |
 | Authorization | FastAPI dependency + SQL owner predicates | Require identity and prevent cross-user transaction access |
 | Persistence | SQLite | Users, transactions, security events, revoked token IDs |
 | Rate limiting | In-process rolling window | Limit login attempts; returns HTTP 429 and Retry-After |
 | Security operations | Passive scanner, authorization audit, reversible lab | Inspect local API controls and demonstrate a safe configuration issue |
 | Monitoring | Dashboard, event queries, analytics, CSV export | Review security activity and heuristic alerts |
 | AI security exercises | Deterministic synthetic scenarios | Demonstrate AI threat-control concepts without calling a live LLM |
-| Assurance | pytest, Bandit, pip-audit, GitHub Actions | Regression testing, static analysis, dependency vulnerability audit |
+| Assurance | pytest, Bandit, pip-audit, OWASP ZAP, GitHub Actions | Regression testing, static analysis, dependency audit and baseline DAST |
 
 ## What the project does
 
@@ -48,7 +48,7 @@ The browser dashboard and API clients communicate with a FastAPI application. Au
 
 ### 2. Authentication and authorization
 - Hash passwords with **scrypt** using a per-password random salt.
-- Issue **HMAC-SHA256 signed bearer tokens** with expiry and a unique token ID (JTI).
+- Issue **HS256 JWT access tokens** with issuer, audience, expiry, issued-at and unique token ID (JTI) claims.
 - Reject invalid, expired, or revoked tokens.
 - Revoke the presented token on logout and retain its JTI until expiry.
 - Scope transaction reads by both transaction ID and authenticated owner ID to mitigate BOLA/IDOR.
@@ -83,7 +83,16 @@ The scanner and dashboard security-operation endpoints are restricted to loopbac
 - Track open, in-progress, and resolved findings.
 - Record human-reviewed retest evidence. The retest endpoint records reviewer evidence; it does not run a scanner.
 
-### 7. Vulnerability register and exports\n- Add findings with severity, evidence, impact and remediation.\n- Record human-reviewed retest evidence.\n- Export findings as CSV or JSON for assessment records.\n\n### 8. Cryptographic posture audit\n- Review password hashing, JWT integrity, webhook key configuration, HTTPS and database-at-rest encryption status.\n- The audit explicitly reports database encryption at rest as not implemented.\n\n### 9. Optional AI vulnerability explanation
+### 7. Vulnerability register and exports
+- Add findings with severity, evidence, impact and remediation.
+- Record human-reviewed retest evidence.
+- Export findings as CSV or JSON for assessment records.
+
+### 8. Cryptographic posture audit
+- Review password hashing, JWT integrity, webhook key configuration, HTTPS and database-at-rest encryption status.
+- The audit explicitly reports database encryption at rest as not implemented.
+
+### 9. Optional AI vulnerability explanation
 - `POST /security/ai/explain` uses the OpenAI Responses API when `OPENAI_API_KEY` is configured.
 - Finding text is treated as untrusted input and basic secret-like patterns are redacted.
 - The feature is optional, loopback-only, bounded by a request timeout, and does not expose tools or payment actions.
@@ -108,7 +117,7 @@ The dashboard can run six deterministic synthetic scenarios:
 4. Transaction queries include the authenticated owner ID; callers cannot retrieve another user's transaction by changing an object ID.
 5. The API writes concise security-event metadata for selected authentication and security operations. Credentials and raw payment data are intentionally excluded.
 6. The local dashboard retrieves event metadata, analytics, scanner results, and audit results through loopback-only endpoints.
-7. GitHub Actions runs tests, Bandit, and pip-audit on pushes and pull requests targeting `main`.
+7. GitHub Actions runs pytest, Bandit, pip-audit, and an OWASP ZAP baseline scan against the local application.
 
 ## Technology stack
 
@@ -230,7 +239,10 @@ The scanner targets `http://127.0.0.1:8000` by default. It is passive and does n
 | POST | `/security/lab/ai-security-checks` | Run synthetic AI security scenarios (loopback only) |
 | GET | `/security/findings` | List local vulnerability findings (loopback only) |
 | POST | `/security/findings` | Record a vulnerability finding (loopback only) |
-| POST | `/security/findings/{finding_id}/retest` | Record human-reviewed retest evidence (loopback only) |\n| GET | `/security/findings/export?format=csv` | Export vulnerability register as CSV (loopback only) |\n| GET | `/security/findings/export?format=json` | Export vulnerability register as JSON (loopback only) |\n| GET | `/security/crypto-audit` | Review cryptographic configuration and known gaps (loopback only) |
+| POST | `/security/findings/{finding_id}/retest` | Record human-reviewed retest evidence (loopback only) |
+| GET | `/security/findings/export?format=csv` | Export vulnerability register as CSV (loopback only) |
+| GET | `/security/findings/export?format=json` | Export vulnerability register as JSON (loopback only) |
+| GET | `/security/crypto-audit` | Review cryptographic configuration and known gaps (loopback only) |
 | POST | `/security/ai/explain` | Optional LLM explanation of a sanitized finding (loopback only) |
 
 ## Security design and known limitations
@@ -238,7 +250,7 @@ The scanner targets `http://127.0.0.1:8000` by default. It is passive and does n
 | Area | Current design | Limitation / production consideration |
 |---|---|---|
 | Passwords | scrypt password hashing | Add account recovery/MFA and operational credential controls |
-| Tokens | HMAC-signed, expiring tokens with JTI revocation | Define key rotation, refresh-token strategy, and stronger session management |
+| Tokens | HS256 JWT with issuer/audience/expiry/JTI and revocation | Define key rotation, refresh-token strategy, and stronger session management |
 | Authorization | Owner-scoped transaction SQL | Extend authorization tests whenever new object endpoints are added |
 | Login throttling | In-process rolling window | Resets on restart and is not shared across workers; use gateway/shared storage in multi-instance deployments |
 | Database | Local SQLite | Use managed database, access controls, backups, and encryption-at-rest controls for deployment |
@@ -260,7 +272,8 @@ For production configuration, set `PAYSHIELD_ENV=production` and supply `PAYSHIE
 - [Rate-limiting design](docs/rate-limiting.md)
 - [Payment methods and webhook security](docs/payment-and-webhook-security.md)
 - [Vulnerability register and retesting](docs/vulnerability-management.md)
-- [AI-assisted vulnerability explanation](docs/ai-security-assistant.md)\n- [Cryptographic posture and JWT](docs/cryptographic-posture.md)
+- [AI-assisted vulnerability explanation](docs/ai-security-assistant.md)
+- [Cryptographic posture and JWT](docs/cryptographic-posture.md)
 - [AI security lab](docs/ai-security-lab.md)
 - [Security engineering playbook](docs/security-engineering-playbook.md)
 - [Security assessment report template](docs/security-assessment-report-template.md)
@@ -274,7 +287,7 @@ GitHub Actions runs on pushes and pull requests targeting `main`:
 4. Run pip-audit against installed dependencies.
 5. Launch PayShield locally and run an OWASP ZAP baseline scan; upload JSON/HTML reports as workflow artifacts.
 
-Latest verified pipeline: [PayShield security checks — run #12](https://github.com/Samhi1881/payshield-api-security/actions/runs/51302659602) — successful.
+The earlier baseline pipeline passed. The expanded pipeline containing the new tests and ZAP job must complete successfully before this expanded version is considered verified.
 
 ## Roadmap
 
@@ -289,7 +302,10 @@ Latest verified pipeline: [PayShield security checks — run #12](https://github
 - [x] Synthetic tokenized payment methods and owner scoping
 - [x] Timestamped HMAC webhook verification, replay protection, and simulated status updates
 - [x] Local vulnerability register and human-reviewed retest evidence
-- [x] Optional OpenAI Responses API vulnerability explanation with untrusted-input handling\n- [x] Standards-compliant HS256 JWT access tokens\n- [x] Vulnerability register CSV/JSON exports\n- [x] Dashboard controls for findings, reviewer retests, AI explanation and crypto audit
+- [x] Optional OpenAI Responses API vulnerability explanation with untrusted-input handling
+- [x] Standards-compliant HS256 JWT access tokens
+- [x] Vulnerability register CSV/JSON exports
+- [x] Dashboard controls for findings, reviewer retests, AI explanation and crypto audit
 - [x] Deterministic AI security scenario lab
 - [x] STRIDE/CIA, OWASP mapping, findings, and engineering documentation
 - [x] GitHub Actions tests, Bandit, pip-audit, and OWASP ZAP baseline scan
@@ -298,7 +314,10 @@ Latest verified pipeline: [PayShield security checks — run #12](https://github
 - [ ] Build a TLS-enabled deployment and document secret/database protection
 - [ ] Add a shared rate-limiting backend and managed database for multi-instance deployment
 - [x] Add optional real LLM vulnerability explanations with basic input sanitization and explicit safety boundaries
-- [x] Add mocked provider-contract and prompt-injection regression tests (does not replace live model red-team evaluation)\n- [ ] Add PostgreSQL deployment profile and migration strategy\n- [ ] Replace the vanilla dashboard with React if a React-specific deliverable is required\n- [ ] Add database encryption at rest or move to an encrypted managed database
+- [x] Add mocked provider-contract and prompt-injection regression tests (does not replace live model red-team evaluation)
+- [ ] Add PostgreSQL deployment profile and migration strategy
+- [ ] Replace the vanilla dashboard with React if a React-specific deliverable is required
+- [ ] Add database encryption at rest or move to an encrypted managed database
 
 ## Responsible use
 

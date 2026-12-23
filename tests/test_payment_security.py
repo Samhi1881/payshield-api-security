@@ -56,7 +56,7 @@ def test_webhook_signature_replay_protection(monkeypatch):
         "amount": 50, "currency": "INR", "reference": "WEBHOOK-ORDER-01"
     }).json()
     payload = {"event_id": "evt_test_replay_0001", "type": "payment.succeeded",
-               "transaction_id": transaction["id"]}
+               "transaction_id": transaction["id"], "sequence": 1}
     body = json.dumps(payload, separators=(",", ":")).encode()
     timestamp = str(int(time.time()))
     signature = webhook_signature(secret, timestamp, body)

@@ -60,6 +60,30 @@ restoreLabButton.addEventListener("click",()=>{
 });
 verifyLabButton.addEventListener("click",verifyLab);
 
+
+const aiSecurityButton=$("runAiSecurity");
+aiSecurityButton.addEventListener("click",async()=>{
+  aiSecurityButton.disabled=true;
+  aiSecurityButton.textContent="Running scenarios…";
+  $("aiLabNote").textContent="Running deterministic synthetic scenarios…";
+  $("aiLabResults").innerHTML="";
+  try{
+    const response=await fetch("/security/lab/ai-security-checks",{method:"POST",headers:{"Accept":"application/json"},cache:"no-store"});
+    const data=await response.json();
+    if(!response.ok)throw Error(data.detail||"AI security scenarios failed");
+    $("aiLabNote").textContent=data.checks_run+" scenarios reviewed · "+data.mode+" · Live LLM called: "+(data.llm_called?"yes":"no")+". "+data.note;
+    $("aiLabResults").innerHTML=(data.checks||[]).map(item=>'<div class="audit-row"><span class="audit-status pass">'+esc(item.status)+'</span><div><strong>'+esc(item.id)+" · "+esc(item.name)+'</strong><p>'+esc(item.detail)+'</p></div></div>').join("");
+    toast("AI security scenarios completed.");
+    await refreshMonitoring();
+  }catch(error){
+    $("aiLabNote").textContent=error.message||"Could not run AI security scenarios.";
+    toast("AI security lab failed.");
+  }finally{
+    aiSecurityButton.disabled=false;
+    aiSecurityButton.textContent="Run AI security scenarios";
+  }
+});
+
 health();
 const refreshEventsButton=$("refreshEvents");
 const severityFilter=$("severityFilter");

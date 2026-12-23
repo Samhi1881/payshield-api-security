@@ -382,8 +382,12 @@ def crypto_audit(request: Request):
         {"control": "transport_tls", "status": "PASS" if request.url.scheme == "https" else "REVIEW",
          "detail": "Request reached the app over HTTPS." if request.url.scheme == "https" else "This request used HTTP; configure TLS at a trusted reverse proxy.",
          "remediation": "Deploy behind HTTPS and configure trusted proxy handling."},
+        {"control": "payment_token_field_encryption",
+         "status": "PASS" if os.getenv("PAYSHIELD_DATA_ENCRYPTION_KEY") else "REVIEW",
+         "detail": "Synthetic payment token references are Fernet-encrypted at rest when the field key is configured." if os.getenv("PAYSHIELD_DATA_ENCRYPTION_KEY") else "Payment token references use plaintext development storage because PAYSHIELD_DATA_ENCRYPTION_KEY is absent.",
+         "remediation": "Configure and back up PAYSHIELD_DATA_ENCRYPTION_KEY in a secret manager; rotate keys with an explicit re-encryption migration."},
         {"control": "database_encryption_at_rest", "status": "NOT_IMPLEMENTED",
-         "detail": "SQLite database encryption at rest is not implemented by this local demo.",
+         "detail": "The SQLite database file and backups are not encrypted at rest by the application.",
          "remediation": "Use encrypted storage or a managed database with documented encryption-at-rest controls."}
     ]
     _main().record_security_event("crypto_audit", "warning" if any(x["status"] != "PASS" for x in checks) else "info",

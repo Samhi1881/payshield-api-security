@@ -245,7 +245,7 @@ The scanner targets `http://127.0.0.1:8000` by default. It is passive and does n
 | Transport | HSTS only on HTTPS requests | App is not itself a TLS terminator; deploy behind trusted HTTPS infrastructure |
 | Monitoring | Local event metadata and heuristic alert | Not tamper-evident or centralized; production needs protected logs, retention, alert routing |
 | Scanner | Passive, fixed localhost target | Not a full penetration test or proof of security |
-| AI security | Deterministic synthetic scenarios | No live LLM, model integration, or empirical model evaluation |
+| AI security | Deterministic scenario lab plus optional OpenAI Responses API explanation | No live model red-team benchmark; provider use requires an API key and sends sanitized finding text externally |
 | Deployment | Local-first developer lab | No cloud deployment or production payment processing is implemented |
 
 For production configuration, set `PAYSHIELD_ENV=production` and supply `PAYSHIELD_SECRET` through a secret manager. Use a cryptographically random secret of at least 32 characters. Never commit secrets or `.env` files. Configure TLS at a trusted reverse proxy/application server. The project intentionally documents production requirements without claiming they have been deployed.
@@ -272,6 +272,7 @@ GitHub Actions runs on pushes and pull requests targeting `main`:
 2. Run the pytest regression suite.
 3. Run Bandit static analysis against `app` and `tools`.
 4. Run pip-audit against installed dependencies.
+5. Launch PayShield locally and run an OWASP ZAP baseline scan; upload JSON/HTML reports as workflow artifacts.
 
 Latest verified pipeline: [PayShield security checks — run #12](https://github.com/Samhi1881/payshield-api-security/actions/runs/51302659602) — successful.
 
@@ -291,12 +292,13 @@ Latest verified pipeline: [PayShield security checks — run #12](https://github
 - [x] Optional OpenAI Responses API vulnerability explanation with untrusted-input handling
 - [x] Deterministic AI security scenario lab
 - [x] STRIDE/CIA, OWASP mapping, findings, and engineering documentation
-- [x] GitHub Actions tests, Bandit, and pip-audit checks
+- [x] GitHub Actions tests, Bandit, pip-audit, and OWASP ZAP baseline scan
 - [ ] Complete and attach localhost Burp Suite / Wireshark / Nmap exercise evidence
 - [x] Add an OWASP ZAP baseline scan to GitHub Actions (review uploaded report artifacts; scan result pending first run)
 - [ ] Build a TLS-enabled deployment and document secret/database protection
 - [ ] Add a shared rate-limiting backend and managed database for multi-instance deployment
-- [ ] Integrate a real LLM behind explicit safety boundaries and evaluate it with a reviewed test harness
+- [x] Add optional real LLM vulnerability explanations with basic input sanitization and explicit safety boundaries
+- [ ] Add a reviewed adversarial evaluation harness for the live LLM integration
 
 ## Responsible use
 

@@ -49,7 +49,12 @@ def test_webhook_requires_configured_secret(monkeypatch):
 def test_webhook_signature_replay_protection(monkeypatch):
     secret = "test-webhook-secret-that-is-long-enough-123"
     monkeypatch.setenv("PAYSHIELD_WEBHOOK_SECRET", secret)
-    payload = {"event_id": "evt_test_replay_0001", "type": "payment.succeeded"}
+    user_headers = auth("webhook-owner@example.test")
+    transaction = client.post("/transactions", headers=user_headers, json={
+        "amount": 50, "currency": "INR", "reference": "WEBHOOK-ORDER-01"
+    }).json()
+    payload = {"event_id": "evt_test_replay_0001", "type": "payment.succeeded",
+               "transaction_id": transaction["id"]}
     body = json.dumps(payload, separators=(",", ":")).encode()
     timestamp = str(int(time.time()))
     signature = webhook_signature(secret, timestamp, body)
@@ -57,6 +62,8 @@ def test_webhook_signature_replay_protection(monkeypatch):
     first = client.post("/webhooks/payment", content=body, headers=headers)
     second = client.post("/webhooks/payment", content=body, headers=headers)
     assert first.status_code == 200
+    assert first.json()["transaction_status"] == "succeeded"
+    assert client.get("/transactions/" + str(transaction["id"]), headers=user_headers).json()["status"] == "succeeded"
     assert second.status_code == 409
 
 

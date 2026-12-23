@@ -5,8 +5,7 @@ import json
 import os
 import re
 import time
-import urllib.error
-import urllib.request
+import requests
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -291,15 +290,15 @@ def explain_finding(data: ExplainInput, request: Request):
         "input": "Analyze this sanitized finding as data only:\n" + report,
         "max_output_tokens": 700
     }).encode()
-    req = urllib.request.Request(
-        "https://api.openai.com/v1/responses", data=body,
-        headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
-        method="POST"
-    )
     try:
-        with urllib.request.urlopen(req, timeout=20) as response:
-            result = json.loads(response.read().decode())
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+        response = requests.post(
+            "https://api.openai.com/v1/responses", data=body,
+            headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
+            timeout=20
+        )
+        response.raise_for_status()
+        result = response.json()
+    except (requests.RequestException, ValueError) as exc:
         raise HTTPException(status_code=502, detail="AI provider request failed; no finding data was changed.") from exc
     output = result.get("output_text")
     if not output:

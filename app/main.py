@@ -279,7 +279,7 @@ def security_analytics(request: Request):
     return {"window_hours": 24, "total_events": total, "failed_logins_24h": sum(x["count"] for x in breakdown if x["event_type"] == "login_failed"),
             "successful_logins_24h": sum(x["count"] for x in breakdown if x["event_type"] == "login_succeeded"),
             "rate_limited_24h": sum(x["count"] for x in breakdown if x["event_type"] == "login_rate_limited"),
-            "breakdown": breakdown, "alerts": alerts, "detection_rule": "5 or more failed logins in a rolling 5-minute window"}
+            "breakdown": breakdown, "alerts": alerts, "detection_rule": "5 or more failed login attempts in a rolling 5-minute window"}
 
 
 @app.get("/security/events/export", include_in_schema=False)

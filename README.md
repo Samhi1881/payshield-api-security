@@ -19,7 +19,7 @@ PayShield is an educational payment-API security project. It combines a small si
 
 ## Architecture
 
-![PayShield system architecture](docs/images/payshield-architecture.png)
+![PayShield system architecture](docs/images/payshield-architecture.svg)
 
 The browser dashboard and API clients communicate with a FastAPI application. Authentication helpers verify HS256 JWT access tokens; authorization is enforced in the API and in owner-scoped database queries. SQLite stores demo identities, simulated transactions, security-event metadata, and revoked token IDs. Local-only security operations feed the monitoring dashboard. Automated tests and static/dependency checks run in GitHub Actions.
 

@@ -17,11 +17,13 @@ PayShield is an educational payment-API security project. It combines a small si
 
 > **Safety boundary:** PayShield uses synthetic users and transaction references only. It does not process cards, bank credentials, real funds, or customer data. Run security exercises only against localhost or systems you own or are explicitly authorized to test.
 
-## Architecture
+## End-to-end architecture
 
-![PayShield system architecture](docs/images/payshield-architecture.svg)
+The diagram below is the **PayShield end-to-end architecture**. It maps the client and dashboard layer, FastAPI application services, security engine, runtime data stores, optional integrations, and CI/CD validation flow.
 
-The browser dashboard and API clients communicate with a FastAPI application. Authentication helpers verify HS256 JWT access tokens; authorization is enforced in the API and in owner-scoped database queries. SQLite stores demo identities, simulated transactions, security-event metadata, and revoked token IDs. Local-only security operations feed the monitoring dashboard. Automated tests and static/dependency checks run in GitHub Actions.
+![PayShield end-to-end architecture diagram](docs/images/payshield-architecture.svg)
+
+**Diagram legend:** solid borders represent implemented runtime components; dashed borders represent optional or prepared integrations that are not fully wired into the running API. The current API persistence layer is SQLite. PostgreSQL is staged but has not replaced SQLite route persistence; the PayPal adapter is not yet connected to payment routes. Redis and live OpenAI explanation require configuration.
 
 ### Main components
 

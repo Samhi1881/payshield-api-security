@@ -323,10 +323,6 @@ def explain_finding(data: ExplainInput, request: Request):
 def crypto_audit(request: Request):
     """Report implemented cryptographic controls and explicitly flag absent at-rest encryption."""
     _loopback(request)
-    main = _main()
-    signing_secret = os.getenv("PAYSHIELD_SECRET") or getattr(main, "_unused", None)
-    if signing_secret is None:
-        signing_secret = "local-development-secret-change-me"
     webhook_secret = os.getenv("PAYSHIELD_WEBHOOK_SECRET", "")
     checks = [
         {"control": "password_storage", "status": "PASS",

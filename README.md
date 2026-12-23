@@ -72,11 +72,19 @@ The scanner targets only `http://127.0.0.1:8000` by default. It does not attempt
 | GET | `/transactions` | List the current user's transactions |
 | GET | `/transactions/{transaction_id}` | Read an owned transaction |
 
+## Production configuration
+
+For a deployment, set `PAYSHIELD_ENV=production` and provide `PAYSHIELD_SECRET` through your platform's secret manager. Use a cryptographically random value of at least 32 characters. Never commit `.env` files or secrets. Configure HTTPS at a trusted TLS terminator; HSTS is enabled only for HTTPS requests.
+
+The demo still uses SQLite and an in-process rate limiter; use a managed database and shared rate-limiting store before any multi-instance deployment.
+
 ## Security design notes
 
 - The API never accepts raw card details. Transaction records contain only a fake reference and amount.
 - Passwords are stored as scrypt hashes, not plaintext.
 - Tokens are HMAC-signed, time-limited, uniquely identified, and verified server-side. Logout revokes a token until its expiry.
+- Production startup requires a configured `PAYSHIELD_SECRET` of at least 32 characters; the built-in fallback is for local development only.
+- HSTS is emitted only when the app receives an HTTPS request; terminate TLS at a trusted reverse proxy or application server.
 - Transaction reads enforce ownership in the database query.
 - Amounts are positive and bounded; currency is allow-listed.
 - This is a learning project, not a production payment processor or a substitute for a security review.
@@ -96,6 +104,7 @@ The scanner targets only `http://127.0.0.1:8000` by default. It does not attempt
 - [x] Add AI security scenario lab for prompt injection, data leakage, tool safety and cross-user isolation (deterministic simulation; no live LLM)
 - [x] Add security engineering playbook for TLS, networking, OS, Burp Suite, Wireshark, Nmap and cloud design exercises
 - [x] Add persistent bearer-token revocation and logout endpoint
+- [x] Require a configured signing secret in production and add HTTPS-only HSTS
 - [x] Add GitHub Actions tests, Bandit static analysis and pip-audit dependency checks
 - [x] Add a professional security assessment report template
 - [ ] Run Burp Suite / Wireshark / Nmap exercises on localhost and attach evidence

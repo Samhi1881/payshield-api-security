@@ -10,6 +10,8 @@ client = TestClient(app, client=("127.0.0.1", 50123))
 
 
 def auth(email):
+    from app.rate_limit import reset_login_attempts
+    reset_login_attempts()
     password = "Correct-Horse-42!"
     client.post("/auth/register", json={"email": email, "password": password})
     response = client.post("/auth/login", json={"email": email, "password": password})

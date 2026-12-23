@@ -15,7 +15,7 @@ The services bind to loopback only. Development defaults are deliberately local-
 
 ## Configure PayShield
 
-Copy `.env.example` to `.env`, replace the placeholder secrets, and generate a Fernet key:
+Copy `.env.example` to `.env`, replace the placeholder secrets, and generate a Fernet key. The example sets `PAYSHIELD_POSTGRES_SSLMODE=disable` only for the local Docker database, which does not ship with TLS. The application defaults to `require` and refuses `disable` when `PAYSHIELD_ENV=production`.
 
 ```bash
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"

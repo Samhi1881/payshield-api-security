@@ -4,14 +4,17 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 from app.security import create_token, hash_password, read_token, verify_password
+from tools.owasp_api_scanner import scan as run_passive_scan
 
-DB_PATH = Path(__file__).resolve().parent.parent / "payshield.db"
-app = FastAPI(title="PayShield Payment API", version="0.1.0",
-              description="Local simulated payment API for security learning.")
+ROOT = Path(__file__).resolve().parent.parent
+DB_PATH = ROOT / "payshield.db"
+app = FastAPI(title="PayShield Payment API", version="0.2.0",
+              description="Local simulated payment API and passive security dashboard.")
 bearer = HTTPBearer(auto_error=False)
 
 
@@ -47,7 +50,13 @@ async def security_headers(request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Cache-Control"] = "no-store"
-    response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+    if request.url.path == "/dashboard" or request.url.path.startswith("/static/"):
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self'; style-src 'self'; "
+            "connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'"
+        )
+    else:
+        response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
     return response
 
 
@@ -80,9 +89,23 @@ def current_user(credentials: Annotated[HTTPAuthorizationCredentials | None, Dep
     return dict(user)
 
 
+@app.get("/dashboard", include_in_schema=False)
+def dashboard():
+    return FileResponse(ROOT / "static" / "dashboard.html")
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "payshield-payment-api"}
+
+
+@app.post("/security/scan")
+def security_scan():
+    """Run the existing non-destructive scanner against this loopback API."""
+    try:
+        return run_passive_scan("http://127.0.0.1:8000")
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Security scan unavailable: {exc}") from exc
 
 
 @app.post("/auth/register", status_code=201)
@@ -140,6 +163,5 @@ def get_transaction(transaction_id: int, user: Annotated[dict, Depends(current_u
             (transaction_id, user["id"])
         ).fetchone()
     if row is None:
-        # Return the same response for missing and non-owned resources.
         raise HTTPException(status_code=404, detail="Transaction not found")
     return dict(row)

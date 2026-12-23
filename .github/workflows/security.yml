@@ -32,4 +32,5 @@ jobs:
       - name: Run Bandit static analysis
         run: bandit -q -r app tools -ll
       - name: Audit installed dependencies
+        if: always()
         run: pip-audit

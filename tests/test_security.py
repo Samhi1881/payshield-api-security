@@ -73,3 +73,11 @@ def test_login_rate_limit_returns_429_after_five_attempts():
         assert int(blocked.headers["retry-after"]) > 0
     finally:
         reset_login_attempts()
+
+
+def test_hsts_is_only_added_for_https_requests():
+    https_client = TestClient(app, base_url="https://testserver")
+    https_response = https_client.get("/health")
+    http_response = client.get("/health")
+    assert https_response.headers["strict-transport-security"] == "max-age=31536000; includeSubDomains"
+    assert "strict-transport-security" not in http_response.headers
